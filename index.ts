@@ -35,11 +35,31 @@ export interface ThemeLike {
 
 /** Each tone's words. `core` are the words agents are told to write; `also` are accepted and colored the same. */
 export const VOCABULARY: Record<Exclude<PillTone, "neutral">, { core: string[]; also: string[] }> = {
-	error: { core: ["Failed", "Blocked", "Broken", "Unsafe"], also: ["fail", "failing", "error", "rejected", "down"] },
-	warning: { core: ["Needs you", "Decision", "Unverified", "Partial", "Skipped", "In progress", "Pending", "At risk"], also: ["needs review", "waiting", "review", "todo", "stale", "draft"] },
-	success: { core: ["Done", "Passed", "Observed", "Fixed", "Live", "Recommended", "Keep"], also: ["pass", "ready", "merged", "safe", "verified", "shipped", "ok", "approved", "complete", "completed", "finished", "healthy"] },
+	error: {
+		core: ["Failed", "Blocked", "Broken", "Unsafe"],
+		also: ["fail", "failing", "error", "rejected", "down", "timeout", "timed out", "失败", "报错", "错误", "阻塞", "超时"],
+	},
+	warning: {
+		core: ["Needs you", "Decision", "Unverified", "Partial", "Skipped", "In progress", "Pending", "At risk"],
+		also: [
+			"needs review", "waiting", "todo", "stale", "draft", "warning", "caution", "untested", "unchecked",
+			"running", "working", "queued", "cancelled", "canceled", "aborted", "deprecated", "outdated",
+			"进行中", "待定", "等待", "未验证", "待确认", "需确认", "跳过", "已跳过", "部分完成",
+		],
+	},
+	success: {
+		core: ["Done", "Passed", "Observed", "Fixed", "Live", "Recommended", "Keep"],
+		also: [
+			"pass", "ready", "merged", "safe", "verified", "shipped", "ok", "approved", "complete", "completed",
+			"finished", "healthy", "success", "succeeded", "resolved", "solved",
+			"完成", "已完成", "成功", "通过", "已通过", "已修复",
+		],
+	},
 	danger: { core: ["Costs money", "Destructive", "Irreversible"], also: [] },
-	mode: { core: ["Brainstorm", "Investigate", "Preview", "Implement", "Qualify"], also: [] },
+	mode: {
+		core: ["Brainstorm", "Investigate", "Plan", "Preview", "Implement", "Review", "Qualify"],
+		also: ["planning", "design", "roadmap", "research", "diagnose", "debug", "audit", "计划", "规划", "排查", "审查"],
+	},
 	owner: { core: ["Owned", "Shared", "Foreign"], also: [] },
 };
 /** Words that are soft blue like any unknown label, but have an icon and a place in the guidance. */
@@ -55,46 +75,73 @@ const CROSS = "\uf00d";
 const CLOCK = "\uf017";
 /** The icon each known pill word carries. Words without an entry stay text-only. */
 const PILL_ICONS: Record<string, string> = {
-	done: CHECK, passed: CHECK, pass: CHECK, complete: CHECK, completed: CHECK, ok: CHECK, verified: CHECK,
+	done: CHECK, passed: CHECK, ready: CHECK, verified: CHECK,
 	observed: "\uf06e", recommended: "\uf005", fixed: "\uf0ad", live: "\uf135", shipped: "\uf135", approved: "\uf164",
-	failed: CROSS, fail: CROSS, failing: CROSS, error: CROSS, rejected: CROSS,
-	blocked: "\uf05e", broken: "\uf127", unsafe: "\uf132", down: "\uf063",
-	"needs you": "\uf007", decision: "\uf126", unverified: "\uf128", "at risk": "\uf071",
-	"in progress": "\uf110", pending: CLOCK, waiting: CLOCK, partial: "\uf042", skipped: "\uf04e",
-	inferred: "\uf0eb", new: "\uf067", changed: "\uf040", optional: "\uf10c", "costs money": "\uf155",
-	destructive: "\uf1f8", irreversible: "\uf023", review: "\uf06e", stale: "\uf1da", draft: "\uf044", safe: "\uf132",
-	brainstorm: "\uf0eb", investigate: "\uf002", preview: "\uf06e", implement: "\uf0ad", qualify: "\uf0c3",
-	owned: "\uf007", shared: "\uf0c0", foreign: "\uf023",
-	keep: "\uf08d", ready: CHECK, merged: "\uf126", healthy: "\uf004", todo: "\uf0ae",
+	keep: "\uf08d", merged: "\uf126", healthy: "\uf004", safe: "\uf132",
+	failed: CROSS, rejected: CROSS, blocked: "\uf05e", broken: "\uf127", unsafe: "\uf057", down: "\uf063", "timed out": CLOCK,
+	"needs you": "\uf007", decision: "\uf126", unverified: "\uf128", "at risk": "\uf071", warning: "\uf071",
+	"in progress": "\uf110", pending: CLOCK, partial: "\uf042", skipped: "\uf04e",
+	"needs review": "\uf0e5", todo: "\uf096", stale: "\uf1da", draft: "\uf044",
+	inferred: "\uf12e", new: "\uf067", changed: "\uf040", optional: "\uf10c",
+	"costs money": "\uf155", destructive: "\uf1f8", irreversible: "\uf023",
+	brainstorm: "\uf0eb", investigate: "\uf002", plan: "\uf0ae", preview: "\uf108", implement: "\uf0ad", review: "\uf086", qualify: "\uf0c3",
+	owned: "\uf015", shared: "\uf0c0", foreign: "\uf0ac",
 };
 
 /** Words that display as one canonical word, so the same state always reads the same. */
 const SYNONYMS: Record<string, string> = {
-	complete: "Done", completed: "Done", ok: "Done", finished: "Done", pass: "Passed",
-	fail: "Failed", failing: "Failed", error: "Failed", waiting: "Pending", "needs review": "Review",
+	complete: "Done", completed: "Done", ok: "Done", finished: "Done", success: "Done", succeeded: "Done",
+	"完成": "Done", "已完成": "Done", "成功": "Done",
+	pass: "Passed", "通过": "Passed", "已通过": "Passed",
+	resolved: "Fixed", solved: "Fixed", "已修复": "Fixed",
+	fail: "Failed", failing: "Failed", error: "Failed", "失败": "Failed", "报错": "Failed", "错误": "Failed",
+	"阻塞": "Blocked", timeout: "Timed out", "超时": "Timed out",
+	waiting: "Pending", queued: "Pending", "待定": "Pending", "等待": "Pending",
+	running: "In progress", working: "In progress", "进行中": "In progress",
+	untested: "Unverified", unchecked: "Unverified", "未验证": "Unverified",
+	"待确认": "Needs you", "需确认": "Needs you", "部分完成": "Partial",
+	cancelled: "Skipped", canceled: "Skipped", aborted: "Skipped", "跳过": "Skipped", "已跳过": "Skipped",
+	deprecated: "Stale", outdated: "Stale", caution: "Warning",
+	planning: "Plan", design: "Plan", roadmap: "Plan", "计划": "Plan", "规划": "Plan",
+	research: "Investigate", diagnose: "Investigate", debug: "Investigate", audit: "Investigate", "排查": "Investigate",
+	"审查": "Review",
 };
 
 /** The icon a heading or a line's leading bold label takes from its word. */
 const LABEL_ICONS: Record<string, string> = {
-	finding: "\uf002", terminal: "\uf120", folder: "\uf07b", file: "\uf15b", branch: "\uf126", review: "\uf06e",
-	ideas: "\uf0eb", cause: "\uf0e7", fix: "\uf0ad", risk: "\uf071", limits: "\uf071", next: "\uf061", rollback: "\uf0e2",
-	undo: "\uf0e2", options: "\uf0ca", result: "\uf11e", why: "\uf059", how: "\uf013", cost: "\uf155", rule: "\uf0e3",
-	example: "\uf121", checked: "\uf00c", pills: "\uf02b", colors: "\uf1fc", icons: "\uf005", scoreboard: "\uf080",
-	verdict: "\uf0e3", effect: "\uf140", evidence: "\uf06e", plan: "\uf0ae", status: "\uf012", decision: "\uf126",
+	finding: "\uf002", findings: "\uf002", terminal: "\uf120", folder: "\uf07b", file: "\uf15b", files: "\uf15b",
+	branch: "\uf126", branches: "\uf126", review: "\uf06e", ideas: "\uf0eb", idea: "\uf0eb",
+	cause: "\uf0e7", causes: "\uf0e7", fix: "\uf0ad", fixes: "\uf0ad", risk: "\uf071", risks: "\uf071",
+	limits: "\uf071", limit: "\uf071", next: "\uf061", rollback: "\uf0e2", undo: "\uf0e2",
+	options: "\uf0ca", option: "\uf0ca", result: "\uf11e", results: "\uf11e", summary: "\uf11e",
+	why: "\uf059", how: "\uf013", cost: "\uf155", rule: "\uf0e3", rules: "\uf0e3",
+	example: "\uf121", examples: "\uf121", checked: "\uf00c", pills: "\uf02b", colors: "\uf1fc", icons: "\uf005",
+	scoreboard: "\uf080", verdict: "\uf0e3", effect: "\uf140", evidence: "\uf06e",
+	plan: "\uf0ae", plans: "\uf0ae", steps: "\uf0ae", status: "\uf012", decision: "\uf126", decisions: "\uf126",
 };
 
 // A label may open with its own Private Use Area glyph, which wins over the table's icon.
 const OWN_ICON = /^\s*([\ue000-\uf8ff]|[\u{f0000}-\u{ffffd}])\s*/u;
+
+const CANONICAL: Record<string, string> = {
+	...Object.fromEntries(
+		[...Object.values(VOCABULARY).flatMap((v) => [...v.core, ...v.also]), ...CONTEXT_WORDS].map((w) => [
+			w.toLowerCase(),
+			w[0].toUpperCase() + w.slice(1),
+		]),
+	),
+	...SYNONYMS,
+};
 
 const KNOWN = [...new Set([...Object.values(TONE_WORDS).flat(), ...Object.keys(PILL_ICONS), ...Object.keys(SYNONYMS)])].sort((a, b) => b.length - a.length);
 
 /** A pill label read as its word: a known word may be followed by detail ("Passed 12/12", "Failed: 3 tests"). */
 function splitLabel(label: string): { icon: string | undefined; word: string; key: string } {
 	const own = label.match(OWN_ICON);
-	const text = (own ? label.slice(own[0].length) : label).replace(/\s+/g, " ").trim();
+	const text = (own ? label.slice(own[0].length) : label).replace(/`/g, "").replace(/\s+/g, " ").trim();
 	const lower = text.toLowerCase();
-	const known = KNOWN.find((k) => lower === k || (lower.startsWith(k) && /[ :]/.test(lower[k.length])));
-	const canonical = known ? SYNONYMS[known] : undefined;
+	const known = KNOWN.find((k) => lower === k || (lower.startsWith(k) && !/[\p{L}\p{N}]/u.test(lower[k.length])));
+	const canonical = known ? CANONICAL[known] : undefined;
 	const key = (canonical ?? known ?? lower).toLowerCase();
 	const word = canonical && known ? canonical + text.slice(known.length) : text;
 	return { icon: own?.[1] ?? PILL_ICONS[key], word, key };
@@ -113,7 +160,7 @@ function bgToFg(bg: string): string {
 	return bg.replace(/\x1b\[48;/g, "\x1b[38;").replace(/\x1b\[(4|10)([0-7])m/g, (_, p: string, n: string) => `\x1b[${p === "4" ? "3" : "9"}${n}m`);
 }
 
-const solid = (code: number) => ({ label: `\x1b[${code}m\x1b[7m`, cap: `\x1b[${code}m` });
+const solid = (fgCode: number) => ({ label: `\x1b[${fgCode + 10}m\x1b[97m`, cap: `\x1b[${fgCode}m` });
 
 export function createPalette(theme: ThemeLike, boldColor = "mdLink"): Palette {
 	const fg = (name: string) => (text: string) => theme.fg(name as never, text);
@@ -122,7 +169,8 @@ export function createPalette(theme: ThemeLike, boldColor = "mdLink"): Palette {
 		// A theme without its own panel colors (Pi's system theme when the terminal reports
 		// none) draws pills in reverse video: the tone's color becomes the background.
 		if (!bgAnsi || /^\x1b\[49m$/.test(bgAnsi)) {
-			const fgAnsi = theme.getFgAnsi((labelFg === "text" ? "accent" : labelFg) as never);
+			if (labelFg === "text") return { label: "\x1b[90m\x1b[7m", cap: "\x1b[90m" };
+			const fgAnsi = theme.getFgAnsi(labelFg as never);
 			return { label: `${fgAnsi}\x1b[7m`, cap: fgAnsi };
 		}
 		return { label: bgAnsi + theme.getFgAnsi(labelFg as never), cap: bgToFg(bgAnsi) };
@@ -137,7 +185,7 @@ export function createPalette(theme: ThemeLike, boldColor = "mdLink"): Palette {
 			warning: tone("warning", "searchMatchBg"),
 			neutral: tone("text", "selectedBg"),
 			// Solid chips in the terminal's own magenta, cyan and blue: louder than the panel-colored tones.
-			danger: solid(31),
+			danger: solid(35),
 			mode: solid(36),
 			owner: solid(34),
 		},
@@ -148,10 +196,11 @@ export function createPalette(theme: ThemeLike, boldColor = "mdLink"): Palette {
 }
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-// Escaped bold markers, bold markers, or a [[pill]] of 1-32 characters.
-const INLINE = /(\\*)(\*\*|__)|\[\[([^\[\]\n]{1,32})\]\]/g;
+// Tokenize inline code and [[pill]] spans of 1-48 characters before scanning prose marks.
+const TOKENS = /(\[\[[^\[\]\n]{1,48}\]\]|`+[^`]*?`+)/g;
+const PROSE_MARKS = /(\\*)(\*\*|__)|[✓✔]|[✗✘]|→|[├└]──|│/g;
 
-/** Apply colors to assistant Markdown, leaving code blocks, inline code and headings alone. */
+/** Apply colors to assistant Markdown, leaving code blocks, inline code and heading base colors alone. */
 export function decorate(markdown: string, palette: Palette): string {
 	const [open, close] = palette.bold("\u0000").split("\u0000") as [string, string];
 	const out: string[] = [];
@@ -165,7 +214,7 @@ export function decorate(markdown: string, palette: Palette): string {
 			fence = fenceMatch[1];
 			out.push(line);
 		} else if (/^ {0,3}#{1,6}\s/.test(line)) {
-			out.push(line.replace(/^( {0,3}#{1,6}\s+)(.+)$/, (_, hashes: string, title: string) => hashes + withLabelIcon(title))); // Pi already colors headings.
+			out.push(line.replace(/^( {0,3}#{1,6}\s+)(.+)$/, (_, hashes: string, title: string) => hashes + decorateHeading(withLabelIcon(title), palette))); // Pi already colors headings.
 		} else {
 			out.push(decorateLine(line, palette, open, close));
 		}
@@ -177,18 +226,20 @@ export function decorate(markdown: string, palette: Palette): string {
 const ACTION_ICONS: Record<string, string> = {
 	check: "\uf046", do: "\uf0a4", next: "\uf061", unblock: "\uf09c", left: "\uf141", run: "\uf04b", guard: "\uf132", undo: "\uf0e2", see: "\uf08e",
 };
-const ACTION_LABEL = new RegExp(`(\\*\\*)(${Object.keys(ACTION_ICONS).join("|")})(:\\*\\*)`, "gi");
+const ACTION_LABEL = new RegExp(`(\\*\\*)(${Object.keys(ACTION_ICONS).join("|")})((?:[:：]\\*\\*|\\*\\*[:：]))`, "gi");
 
 /** Prefix a known label with its icon, unless it already opens with a glyph. */
-function withLabelIcon(label: string): string {
+function withLabelIcon(label: string, hasTrailingColon = false): string {
 	if (OWN_ICON.test(label) || process.env.PI_EMPHASIS_PILL_ICONS === "0") return label;
-	const word = label.replace(/[:\s]+$/, "").trim().toLowerCase();
-	const icon = LABEL_ICONS[word] ?? (label.trimEnd().endsWith(":") ? ACTION_ICONS[word] : undefined);
+	const word = label.replace(/[:：\s]+$/, "").trim().toLowerCase();
+	const lead = word.match(/^([a-z]+)(?=[\s:：\-—/(\d]|$)/)?.[1];
+	const hasColon = hasTrailingColon || /[:：]\s*$/.test(label);
+	const icon = LABEL_ICONS[word] ?? (lead ? LABEL_ICONS[lead] : undefined) ?? (hasColon ? ACTION_ICONS[word] : undefined);
 	return icon ? `${icon} ${label}` : label;
 }
 
-// A line's leading bold label, after an optional list marker or tree connector.
-const LEAD_LABEL = /^(\s*(?:[-*+]|\d+\.)?\s*(?:[├└]──\s*)?\*\*)([^*`\n]{1,32})(\*\*)/;
+// A line's leading bold label, after an optional blockquote, nested tree pipes, list marker, or tree connector.
+const LEAD_LABEL = /^(\s*(?:>\s*)*(?:[│\s])*(?:(?:[-*+]|\d+[.)])\s*)?(?:[├└]──\s*)?\*\*)([^*`\n]{1,32})(\*\*)([:：]?)/;
 
 function pill(label: string, palette: Palette): string {
 	const style = palette.pills![toneOf(label)];
@@ -202,44 +253,94 @@ function pill(label: string, palette: Palette): string {
 	return `${capL}${style.label}\x1b[1m${pad}${text}${pad}\x1b[22;27m\x1b[39m\x1b[49m${capR}`;
 }
 
-function decorateLine(line: string, palette: Palette, open: string, close: string): string {
-	// Odd parts are inline code spans, which stay untouched.
-	const parts = line.replace(LEAD_LABEL, (_, before: string, label: string, after: string) => before + withLabelIcon(label) + after).split(/(`+[^`]*?`+)/g);
+function decorateHeading(title: string, palette: Palette): string {
+	const tokens = title.split(TOKENS);
 	let result = "";
-	let inBold: string | undefined;
-	const reopen = () => (inBold ? `\x1b[1m${open}` : "");
-	for (let i = 0; i < parts.length; i++) {
-		const part = parts[i];
+	for (let i = 0; i < tokens.length; i++) {
+		const token = tokens[i];
+		if (!token) continue;
 		if (i % 2 === 1) {
-			// Pi's code color ends with a foreground reset; restore the bold color after it.
-			result += inBold ? `${part}${open}` : part;
+			if (token.startsWith("`")) {
+				result += token;
+			} else {
+				const label = token.slice(2, -2);
+				result += palette.pills && label.trim() ? pill(label, palette) : token;
+			}
 			continue;
 		}
-		let prose = part;
-		if (process.env.PI_EMPHASIS_PILL_ICONS !== "0") prose = prose.replace(ACTION_LABEL, (_, before: string, word: string, after: string) => `${before}${ACTION_ICONS[word.toLowerCase()]} ${word}${after}`);
-		if (palette.passed) prose = prose.replace(/[✓✔]/g, (m) => palette.passed!(m) + (inBold ? open : ""));
-		if (palette.failed) prose = prose.replace(/[✗✘]/g, (m) => palette.failed!(m) + (inBold ? open : ""));
-		if (palette.arrow) prose = prose.replace(/→/g, (m) => palette.arrow!(m) + (inBold ? open : ""));
-		if (palette.tree) prose = prose.replace(/[├└]──/g, (m) => palette.tree!(m) + (inBold ? open : ""));
-		result += prose.replace(INLINE, (match, slashes: string | undefined, marker: string | undefined, label: string | undefined) => {
-			if (label !== undefined) {
-				if (!palette.pills || !label.trim()) return match;
-				return pill(label, palette) + reopen();
+		let prose = token;
+		if (palette.passed) prose = prose.replace(/[✓✔]/g, (m) => palette.passed!(m));
+		if (palette.failed) prose = prose.replace(/[✗✘]/g, (m) => palette.failed!(m));
+		if (palette.arrow) prose = prose.replace(/→/g, (m) => palette.arrow!(m));
+		result += prose;
+	}
+	return result;
+}
+
+function decorateLine(line: string, palette: Palette, open: string, close: string): string {
+	const labeled = line.replace(
+		LEAD_LABEL,
+		(_, before: string, label: string, after: string, colon: string) => before + withLabelIcon(label, Boolean(colon)) + after + colon,
+	);
+	const tokens = labeled.split(TOKENS);
+	let result = "";
+	let inBold: string | undefined;
+	let reopened = false;
+	const reopen = () => {
+		if (!inBold) return "";
+		reopened = true;
+		return `\x1b[1m${open}`;
+	};
+	for (let i = 0; i < tokens.length; i++) {
+		const token = tokens[i];
+		if (!token) continue;
+		if (i % 2 === 1) {
+			if (token.startsWith("`")) {
+				// Pi's code color ends with a foreground reset; restore the bold color after it.
+				result += inBold ? `${token}${open}` : token;
+			} else {
+				const label = token.slice(2, -2);
+				result += palette.pills && label.trim() ? pill(label, palette) + reopen() : token;
 			}
-			if ((slashes ?? "").length % 2 === 1) return match; // escaped marker
-			if (!inBold) {
-				inBold = marker;
-				return `${slashes}${marker}${open}`;
+			continue;
+		}
+		let prose = token;
+		if (process.env.PI_EMPHASIS_PILL_ICONS !== "0") {
+			prose = prose.replace(ACTION_LABEL, (_, before: string, word: string, after: string) => `${before}${ACTION_ICONS[word.toLowerCase()]} ${word}${after}`);
+		}
+		const prevTokenChar = i > 0 ? tokens[i - 1].at(-1) : undefined;
+		const nextTokenChar = i + 1 < tokens.length ? tokens[i + 1][0] : undefined;
+		result += prose.replace(PROSE_MARKS, (match, slashes: string | undefined, marker: string | undefined, offset: number) => {
+			if (marker !== undefined) {
+				if ((slashes ?? "").length % 2 === 1) return match; // escaped marker
+				const prev = offset > 0 ? prose[offset - 1] : prevTokenChar;
+				const next = offset + match.length < prose.length ? prose[offset + match.length] : nextTokenChar;
+				if (!inBold) {
+					if (!next || /\s/.test(next)) return match;
+					if (marker === "__" && prev && /\w/.test(prev)) return match;
+					inBold = marker;
+					reopened = false;
+					return `${slashes}${marker}${open}`;
+				}
+				if (inBold === marker) {
+					if (!prev || /\s/.test(prev)) return match;
+					if (marker === "__" && next && /\w/.test(next)) return match;
+					inBold = undefined;
+					reopened = false;
+					return `${slashes}${close}${marker}`;
+				}
+				return match;
 			}
-			if (inBold === marker) {
-				inBold = undefined;
-				return `${slashes}${close}${marker}`;
-			}
+			const restore = inBold ? open : "";
+			if ((match === "✓" || match === "✔") && palette.passed) return palette.passed(match) + restore;
+			if ((match === "✗" || match === "✘") && palette.failed) return palette.failed(match) + restore;
+			if (match === "→" && palette.arrow) return palette.arrow(match) + restore;
+			if ((match === "│" || match.endsWith("──")) && palette.tree) return palette.tree(match) + restore;
 			return match;
 		});
 	}
 	// An unclosed span (streaming or literal asterisks) ends its color at the line end.
-	if (inBold) result += close;
+	if (inBold) result += reopened ? `${close}\x1b[22m` : close;
 	return result;
 }
 
@@ -254,16 +355,16 @@ export function replyGuidance(): string {
 - **Label every reply.** Start the first substantive line with a bold label, even for a one-line update, and give each subject in a multi-part reply a short heading or a bullet with a bold lead label. Write the label as a plain word; the terminal adds its icon. Never type icon glyphs. Labels with an icon: ${titled(Object.keys(LABEL_ICONS))}. Prefer these; any other label shows without an icon.
 - **Shape follows information.** Use \`├──\` and \`└──\` for what belongs to what, \`→\` for a sequence, \`✓\` or \`✗\` beside a checked item. Write tree rows as indented lines directly under their parent with no list dash, one line per row. A one-line answer can stay one line.
 - **Bold the anchor terms.** Treat the projects, components, choices, options, and statuses under discussion as the nodes of a graph, and bold them where they carry the point: a first mention in a section, a bullet's lead label such as **Cause:**, and the recommendation or decision the user must make. One to three bold spans per paragraph or bullet; bolding every noun erases the signal. Italicize sparingly, for contrast and meaning-changing words such as *not*, *only*, or *unverified*.
-- **Pills are required, not optional.** A pill is \`[[Word]]\` beside the subject it describes; the terminal colors it and adds its icon from the word. A pill names a state or an ask, never an adjective. Use exactly these words so the same state always reads the same:
+- **Pills are required, not optional.** A pill is \`[[Word]]\` beside the subject it describes; the terminal colors it and adds its icon from the word. A pill names a state or an ask, never an adjective. Always write the pill word in exact English from the lists below, even when replying in another language, so the same state always reads the same:
   - **Red, something is wrong:** ${pills(v.error.core)}. Every failure and blocker carries one.
   - **Yellow, look here:** ${pills(v.warning.core)}. [[Needs you]] is an action only the user can take; [[Decision]] is a call only the user makes. Every ask and every unchecked claim carries one.
-  - **Green, settled:** ${pills(v.success.core)}.
-  - **Solid red, consequences:** ${pills(v.danger.core)}. Required beside any action that has one, before taking it.
-  - **Cyan, kind of work:** open every substantive reply with the kind of work you understood the request to be: ${pills(v.mode.core)}. Brainstorm is options and a recommendation, Investigate is evidence, Preview and Implement are a working result, Qualify is rigorous proof.
+  - **Green, settled:** ${pills(v.success.core)}. Every completed task, delivered change, or settled result carries one (such as [[Done]], [[Fixed]], [[Passed]], or [[Live]]).
+  - **Solid magenta, consequences:** ${pills(v.danger.core)}. Required beside any action that has one, before taking it.
+  - **Cyan, kind of work:** open every substantive reply with the kind of work you understood the request to be: ${pills(v.mode.core)}. Brainstorm is options and a recommendation, Investigate is evidence, Plan is a step-by-step design or proposal before changing code, Preview is a working preview or dry run, Implement is changing code or state, Review is critiquing code or a plan, Qualify is rigorous proof.
   - **Blue, ownership:** ${pills(v.owner.core)} beside any program, file, service, or configuration you changed or propose to change outside the task's own files: created by this task, also used by others, or belonging to someone else.
   - **Soft blue, context:** ${pills(CONTEXT_WORDS)}, and any other short label.
-- **Pill placement.** Mark evidence claims with [[Observed]] (witnessed in the real system), [[Inferred]] (reasoned from other signals), or [[Unverified]] (not checked). A known word may carry short detail: [[Passed 12/12]], [[Failed: 3 tests]]. One pill per bullet or table cell, with two exceptions: a sequence line joined by \`→\`, and a scoreboard, which is one line of counts such as [[Done 6]] [[Failed 1]] [[Needs you 1]] under the opening sentence of a long report. In a long reply, repeat every [[Needs you]] and [[Decision]] in a closing line. Never put pills in headings, and do not invent new status words.
-- **Every attention pill carries its action.** Follow the pill with the one fact the user needs to act on it, introduced by a bold lead-in word ending in a colon. These lead-ins get an icon: ${titled(Object.keys(ACTION_ICONS))}. Required for every red, yellow, and solid red pill and for [[Inferred]]; optional for green ones.
+- **Pill placement.** Mark evidence claims with [[Observed]] (witnessed in the real system), [[Inferred]] (reasoned from other signals), or [[Unverified]] (not checked). A known word may carry short detail: [[Passed 12/12]], [[Failed: 3 tests]]. One pill per bullet or table cell, with three exceptions: an opening line pairing the work-kind pill with the overall outcome pill (such as \`**Result:** [[Implement]] [[Done]] ...\`), a sequence line joined by \`→\`, and a scoreboard, which is one line of counts such as [[Done 6]] [[Failed 1]] [[Needs you 1]] under the opening sentence of a long report. In a long reply, repeat every [[Needs you]] and [[Decision]] in a closing line. Never put pills in headings, and do not invent new status words.
+- **Every attention pill carries its action.** Follow the pill with the one fact the user needs to act on it, introduced by a bold lead-in word ending in a colon. These lead-ins get an icon: ${titled(Object.keys(ACTION_ICONS))}. Required for every red, yellow, and solid magenta pill and for [[Inferred]]; optional for green ones.
   - [[Unverified]] means you *could not* check. If you can run the check yourself, run it and report the result instead. Otherwise give the fastest check and who can run it: "the new color on your screen. **Check:** reload and look at the first pill."
   - [[Needs you]]: the exact action and what it unblocks. "**Do:** sign in to the staging dashboard; then I can read the deploy log."
   - [[Decision]]: the options, your pick, and what you will do meanwhile. "Backfill, or make the column optional? I'd backfill. **Next:** I'll prepare it as a dry run."

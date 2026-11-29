@@ -11,7 +11,8 @@ import html, json, pathlib, re, subprocess, time, uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "demo/out"
-FONT = "file://" + str(pathlib.Path.home() / "Library/Fonts/JetBrainsMonoNerdFont-")
+_MONO_FONT = pathlib.Path.home() / "Library/Fonts/JetBrainsMonoNerdFontMono-Medium.ttf"
+FONT = "file://" + str(pathlib.Path.home() / ("Library/Fonts/JetBrainsMonoNerdFontMono-" if _MONO_FONT.exists() else "Library/Fonts/JetBrainsMonoNerdFont-"))
 A16=["#1d1f21","#e06c75","#98c379","#e5c07b","#61afef","#c678dd","#56b6c2","#d7dae0","#5c6370","#e06c75","#98c379","#e5c07b","#61afef","#c678dd","#56b6c2","#ffffff"]
 def c256(n):
     if n<16: return A16[n]

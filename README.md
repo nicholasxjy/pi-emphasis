@@ -55,7 +55,7 @@ Or download any family from [nerdfonts.com](https://www.nerdfonts.com/font-downl
 |---|---|
 | iTerm2 | Settings, Profiles, Text, Font |
 | macOS Terminal | Settings, Profiles, Text, Font |
-| VS Code terminal | the `terminal.integrated.fontFamily` setting, for example `JetBrainsMono Nerd Font` |
+| VS Code terminal | the `terminal.integrated.fontFamily` setting, for example `JetBrainsMono Nerd Font Mono` |
 | Alacritty | `font.normal.family` in `alacritty.toml` |
 
 To keep your current font, install only the symbols with `brew install --cask font-symbols-only-nerd-font` and add "Symbols Nerd Font" as a fallback font where your terminal supports one.
@@ -64,7 +64,7 @@ To keep your current font, install only the symbols with `brew install --cask fo
 
 > Reply with one line that uses the pills [[Done]], [[Needs you]], [[Failed]] and [[Costs money]].
 
-You should see four rounded pills in green, yellow, soft red and solid red, each with an icon.
+You should see four rounded pills in green, yellow, soft red and solid magenta, each with an icon.
 
 **No Nerd Font, or you prefer plain chips?** Start Pi with the icons and rounded ends turned off. To make it permanent, put the two `export` lines in your shell profile, such as `~/.zshrc`:
 
@@ -95,18 +95,18 @@ Write `[[Word]]` beside the thing it describes. The word decides the color and t
 
 | Color | Meaning | Words |
 |---|---|---|
-| Red | Something is wrong | Failed, Blocked, Broken, Unsafe, Rejected, Down |
-| Yellow | Look here | Needs you, Decision, Unverified, Partial, Skipped, In progress, Pending, At risk, Review, Todo, Stale, Draft |
+| Red | Something is wrong | Failed, Blocked, Broken, Unsafe, Rejected, Down, Timed out |
+| Yellow | Look here | Needs you, Decision, Unverified, Partial, Skipped, In progress, Pending, At risk, Needs review, Todo, Stale, Draft, Warning |
 | Green | Settled | Done, Passed, Observed, Fixed, Live, Recommended, Keep, Ready, Merged, Safe, Verified, Shipped, Approved, Healthy |
-| Solid red | Consequences | Costs money, Destructive, Irreversible |
-| Cyan | Kind of work | Brainstorm, Investigate, Preview, Implement, Qualify |
+| Solid magenta | Consequences | Costs money, Destructive, Irreversible |
+| Cyan | Kind of work | Brainstorm, Investigate, Plan, Preview, Implement, Review, Qualify |
 | Solid blue | Ownership | Owned, Shared, Foreign |
 | Soft blue | Context | Inferred, New, Changed, Optional, and any other label |
 
-- **Detail.** A known word may be followed by detail: `[[Passed 12/12]]`, `[[Failed: 3 tests]]`, `[[In progress 40%]]`.
-- **Synonyms.** Completed, Complete, OK and Finished display as Done. Fail, Failing and Error display as Failed. Pass displays as Passed, Waiting as Pending, and Needs review as Review.
+- **Detail.** A known word may be followed by detail: `[[Passed 12/12]]`, `[[Failed: 3 tests]]`, `[[In progress 40%]]`, `[[Done, 3 files]]`.
+- **Synonyms.** Completed, Complete, OK, Finished, Success and Succeeded display as Done; Resolved and Solved display as Fixed; Planning, Design and Roadmap display as Plan; Research, Diagnose, Debug and Audit display as Investigate; Fail, Failing and Error display as Failed; Pass displays as Passed; Waiting and Queued display as Pending; Running and Working display as In progress; Untested and Unchecked display as Unverified; Cancelled, Canceled and Aborted display as Skipped; Timeout displays as Timed out; Deprecated and Outdated display as Stale; Caution displays as Warning. Common Chinese status terms (such as 完成, 已完成, 成功, 失败, 进行中, 未验证, 计划, 审查) also normalize to their canonical English pills.
 - **Your own icon.** A label that starts with a Nerd Font glyph keeps that glyph.
-- **Length.** A label can be up to 32 characters. Longer ones are left as typed.
+- **Length.** A label can be up to 48 characters. Longer ones are left as typed.
 
 ## Labels and shapes
 
@@ -114,7 +114,7 @@ Write `[[Word]]` beside the thing it describes. The word decides the color and t
 - **Action lead-ins.** Bold **Check:**, **Do:**, **Next:**, **Unblock:**, **Left:**, **Run:**, **Guard:**, **Undo:** and **See:** take an icon anywhere in a line, so the action that follows a pill is easy to find: `[[Unverified]] the red pills on your screen. **Check:** run /reload.` The colon is required.
 - **Bold.** `**anchor term**` keeps its weight and takes the theme's link color.
 - **Marks.** `✓` takes the success color, `✗` the error color, and `→` the accent color.
-- **Trees.** `├──` and `└──` are dimmed so the content stands out.
+- **Trees.** `├──`, `└──` and `│` are dimmed so the content stands out.
 
 Your own messages, inline code, fenced code and escaped asterisks are left alone.
 
@@ -137,7 +137,7 @@ To add a word, an icon or a synonym, edit the tables at the top of [`index.ts`](
 | Boxes or question marks in or around pills | The terminal has no Nerd Font symbols | [Set up your terminal](#set-up-your-terminal), or turn icons and rounded ends off |
 | Icons that overlap the next letter | The font draws its icons two cells wide | Use the "Mono" variant of the Nerd Font, such as JetBrainsMono Nerd Font Mono |
 | Pills that are all one color, in reverse video | Pi's theme has no panel colors, which happens with the `system` theme when the terminal reports none | Choose a theme with `/theme`, such as `dark` |
-| Solid red, cyan or blue pills in odd shades | Those three use your terminal's own colors | Change the terminal's color theme |
+| Solid magenta, cyan or blue pills in odd shades | Those three use your terminal's own colors | Change the terminal's color theme |
 | Bold that looks no heavier than normal text | The terminal draws normal text at a medium weight, or its font has no real bold | Choose a font with a distinct bold. In Ghostty, `font-style-bold` selects a heavier face |
 | The agent writes no pills | The rules reach the agent only in Pi's terminal interface, and not when `PI_EMPHASIS_GUIDANCE=0` | Unset the variable. Print, JSON and RPC runs never get the rules |
 | Pills inside code blocks stay as typed | Code is left alone on purpose | Nothing to fix |

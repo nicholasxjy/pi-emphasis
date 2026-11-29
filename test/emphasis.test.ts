@@ -4,17 +4,18 @@ import { CONTEXT_WORDS, VOCABULARY, createPalette, decorate, replyGuidance, tone
 // A theme whose colors are readable tags, so tests can assert on what was colored.
 const theme = {
 	fg: (color: string, text: string) => `<${color}>${text}</>`,
-	getFgAnsi: (color: string) => `\x1b[38;fg-${color}m`,
-	getBgAnsi: (color: string) => `\x1b[48;bg-${color}m`,
+	getFgAnsi: () => "\x1b[38;5;0m",
+	getBgAnsi: () => "\x1b[48;5;0m",
 } as unknown as ThemeLike;
 const palette = createPalette(theme);
-const plain = (text: string) => decorate(text, palette).replace(/\x1b\[[0-9;a-zA-Z-]*m/g, "").replace(/[\ue0b4\ue0b6]/g, "|").replace(/\u00a0/g, " ");
+const plain = (text: string) => decorate(text, palette).replace(/\x1b\[[0-9;]*m/g, "").replace(/[\ue0b4\ue0b6]/g, "|").replace(/\u00a0/g, " ");
 
 describe("pill tone", () => {
 	test.each([
 		["Failed", "error"], ["Blocked", "error"], ["Needs you", "warning"], ["Decision", "warning"],
 		["Done", "success"], ["Observed", "success"], ["Costs money", "danger"], ["Irreversible", "danger"],
-		["Implement", "mode"], ["Shared", "owner"], ["Inferred", "neutral"], ["Anything else", "neutral"],
+		["Implement", "mode"], ["Plan", "mode"], ["Review", "mode"], ["Needs review", "warning"],
+		["Shared", "owner"], ["Inferred", "neutral"], ["Anything else", "neutral"],
 	])("%s is %s", (word, tone) => expect(toneOf(word)).toBe(tone as never));
 
 	test("case and spacing do not matter", () => expect(toneOf("  needs   YOU ")).toBe("warning"));
@@ -22,50 +23,152 @@ describe("pill tone", () => {
 		expect(toneOf("Passed 12/12")).toBe("success");
 		expect(toneOf("Failed: 3 tests")).toBe("error");
 	});
-	test("a longer word that starts like a known one is not that word", () => expect(toneOf("Donezo")).toBe("neutral"));
+	test("a longer word that starts like a known one is not that word", () => {
+		expect(toneOf("Donezo")).toBe("neutral");
+		expect(toneOf("完成度")).toBe("neutral");
+	});
 });
 
 describe("pills", () => {
 	test("a known word gets its icon", () => expect(plain("[[Done]]")).toBe("|\uf00c Done|"));
-	test("an unknown word has no icon", () => expect(plain("[[Anything else]]")).toBe("|Anything else|"));
+	test("an unknown word has no icon and keeps text with 'm'", () => {
+		expect(plain("[[Anything else]]")).toBe("|Anything else|");
+		expect(plain("[[Custom]]")).toBe("|Custom|");
+	});
 	test("synonyms display as one word and keep their detail", () => {
 		expect(plain("[[Completed]]")).toBe("|\uf00c Done|");
 		expect(plain("[[Fail: 3 tests]]")).toBe("|\uf00d Failed: 3 tests|");
+		expect(plain("[[Success]]")).toBe("|\uf00c Done|");
+		expect(plain("[[Succeeded]]")).toBe("|\uf00c Done|");
+		expect(plain("[[Resolved]]")).toBe("|\uf0ad Fixed|");
+		expect(plain("[[Planning]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[Design]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[Audit]]")).toBe("|\uf002 Investigate|");
+		expect(plain("[[Diagnose]]")).toBe("|\uf002 Investigate|");
+		expect(plain("[[Needs review]]")).toBe("|\uf0e5 Needs review|");
+	});
+	test("Chinese status synonyms normalize to canonical English pills", () => {
+		expect(plain("[[完成]]")).toBe("|\uf00c Done|");
+		expect(plain("[[已完成]]")).toBe("|\uf00c Done|");
+		expect(plain("[[成功]]")).toBe("|\uf00c Done|");
+		expect(plain("[[已修复]]")).toBe("|\uf0ad Fixed|");
+		expect(plain("[[失败]]")).toBe("|\uf00d Failed|");
+		expect(plain("[[进行中]]")).toBe("|\uf110 In progress|");
+		expect(plain("[[未验证]]")).toBe("|\uf128 Unverified|");
+		expect(plain("[[计划]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[审查]]")).toBe("|\uf086 Review|");
+	});
+	test("canonical casing normalizes lowercase and uppercase words", () => {
+		expect(plain("[[done]]")).toBe("|\uf00c Done|");
+		expect(plain("[[DONE]]")).toBe("|\uf00c Done|");
+		expect(plain("[[done 3]]")).toBe("|\uf00c Done 3|");
+		expect(plain("[[todo]]")).toBe("|\uf096 Todo|");
+		expect(plain("[[needs you]]")).toBe("|\uf007 Needs you|");
+	});
+	test("delimiters and inline code inside pills are supported", () => {
+		expect(plain("[[Done：3个文件]]")).toBe("|\uf00c Done：3个文件|");
+		expect(plain("[[Done, 3 files]]")).toBe("|\uf00c Done, 3 files|");
+		expect(plain("[[Completed, 3 files]]")).toBe("|\uf00c Done, 3 files|");
+		expect(plain("[[Done!]]")).toBe("|\uf00c Done!|");
+		expect(plain("[[Done(3/3)]]")).toBe("|\uf00c Done(3/3)|");
+		expect(plain("[[Failed `bun test`]]")).toBe("|\uf00d Failed bun test|");
+	});
+	test("newly added status words get expected tone and icons", () => {
+		expect(toneOf("Warning")).toBe("warning");
+		expect(toneOf("Caution")).toBe("warning");
+		expect(toneOf("Untested")).toBe("warning");
+		expect(toneOf("Running")).toBe("warning");
+		expect(toneOf("Queued")).toBe("warning");
+		expect(toneOf("Cancelled")).toBe("warning");
+		expect(toneOf("Timeout")).toBe("error");
+		expect(toneOf("Outdated")).toBe("warning");
+		expect(plain("[[Warning]]")).toBe("|\uf071 Warning|");
+		expect(plain("[[Running]]")).toBe("|\uf110 In progress|");
+		expect(plain("[[Timeout]]")).toBe("|\uf017 Timed out|");
+	});
+	test("conflicting icons are separated", () => {
+		expect(plain("[[Safe]]")).not.toBe(plain("[[Unsafe]]").replace("Unsafe", "Safe"));
+		expect(plain("[[Owned]]")).not.toBe(plain("[[Needs you]]").replace("Needs you", "Owned"));
+		expect(plain("[[Foreign]]")).not.toBe(plain("[[Irreversible]]").replace("Irreversible", "Foreign"));
+		expect(plain("[[Inferred]]")).not.toBe(plain("[[Brainstorm]]").replace("Brainstorm", "Inferred"));
+		expect(plain("[[Preview]]")).not.toBe(plain("[[Observed]]").replace("Observed", "Preview"));
+		expect(plain("[[Review]]")).not.toBe(plain("[[Observed]]").replace("Observed", "Review"));
+		expect(plain("[[Plan]]")).not.toBe(plain("[[Todo]]").replace("Todo", "Plan"));
 	});
 	test("a label's own glyph wins over the table's", () => expect(plain("[[\uf0e7 Done]]")).toBe("|\uf0e7 Done|"));
-	test("labels over 32 characters are left alone", () => {
-		const long = `[[${"x".repeat(33)}]]`;
+	test("labels up to 48 characters render and over 48 are left alone", () => {
+		const ok = `[[${"x".repeat(40)}]]`;
+		expect(plain(ok)).toBe(`|${"x".repeat(40)}|`);
+		const long = `[[${"x".repeat(49)}]]`;
 		expect(plain(long)).toBe(long);
 	});
 });
 
 describe("labels", () => {
-	test("a heading takes an icon from its word", () => expect(plain("## Finding")).toBe("## \uf002 Finding"));
+	test("a heading takes an icon from its word and decorates pills and marks", () => {
+		expect(plain("## Finding")).toBe("## \uf002 Finding");
+		expect(plain("## Plan: Phase 1")).toBe("## \uf0ae Plan: Phase 1");
+		expect(plain("## Results")).toBe("## \uf11e Results");
+		expect(plain("## Migration [[Done]]")).toBe("## Migration |\uf00c Done|");
+	});
 	test("an unknown heading is untouched", () => expect(plain("## What happened")).toBe("## What happened"));
-	test("a leading bold label takes an icon, after list markers and tree connectors", () => {
+	test("a leading bold label takes an icon, after list markers, blockquotes, and tree pipes", () => {
 		expect(plain("**Cause:** x")).toBe("**<mdLink>\uf0e7 Cause:</>** x");
+		expect(plain("**Result：** [[Done]]")).toBe("**<mdLink>\uf11e Result：</>** |\uf00c Done|");
 		expect(plain("- **Fix:** x")).toBe("- **<mdLink>\uf0ad Fix:</>** x");
+		expect(plain("1) **Result:** x")).toBe("1) **<mdLink>\uf11e Result:</>** x");
+		expect(plain("> **Risk:** x")).toBe("> **<mdLink>\uf071 Risk:</>** x");
 		expect(plain("  ├── **Risk:** x")).toBe("  <dim>├──</> **<mdLink>\uf071 Risk:</>** x");
+		expect(plain("  │   ├── **Result:** [[Done]]")).toBe("  <dim>│</>   <dim>├──</> **<mdLink>\uf11e Result:</>** |\uf00c Done|");
+	});
+	test("markdown table pipes are not treated as tree connectors", () => {
+		expect(plain("| **Result** | [[Done]] |")).toBe("| **<mdLink>Result</>** | |\uf00c Done| |");
 	});
 	test("bold later in a line gets color but no icon", () => expect(plain("see **Cause** here")).toBe("see **<mdLink>Cause</>** here"));
 });
 
 describe("action lead-ins", () => {
-	test("take an icon anywhere in a line when they end in a colon", () => {
+	test("take an icon anywhere in a line when they end in a colon inside or outside bold", () => {
 		expect(plain("[[Unverified]] red pills. **Check:** run it")).toBe("|\uf128 Unverified| red pills. **<mdLink>\uf046 Check:</>** run it");
+		expect(plain("[[Unverified]] red pills. **Check**: run it")).toBe("|\uf128 Unverified| red pills. **<mdLink>\uf046 Check</>**\: run it");
+		expect(plain("- **Do**: sign in")).toBe("- **<mdLink>\uf0a4 Do</>**\: sign in");
 		expect(plain("- **Unblock:** access")).toBe("- **<mdLink>\uf09c Unblock:</>** access");
 	});
 	test("get exactly one icon at the start of a line", () => expect(plain("**Next:** go")).toBe("**<mdLink>\uf061 Next:</>** go"));
 	test("without a colon they are ordinary bold", () => expect(plain("please **do** it and **run** that")).toBe("please **<mdLink>do</>** it and **<mdLink>run</>** that"));
 });
 
-describe("what is left alone", () => {
+describe("what is left alone and bold boundaries", () => {
 	test("fenced code", () => {
 		const block = "```\n**Cause:** → [[Done]]\n```";
 		expect(plain(block)).toBe(block);
 	});
 	test("inline code", () => expect(plain("`[[Done]] → **x**`")).toBe("`[[Done]] → **x**`"));
 	test("escaped asterisks", () => expect(plain("\\*\\*not bold\\*\\*")).toBe("\\*\\*not bold\\*\\*"));
+	test("snake_case double underscores and spaced ** do not open bold or leak weight", () => {
+		expect(plain("foo__bar and [[Done]]")).toBe("foo__bar and |\uf00c Done|");
+		const expr = decorate("2 ** 8 = 256 and [[Done]]", palette);
+		expect(expr).not.toContain("<mdLink>");
+		expect(plain("2 ** 8 = 256 and [[Done]]")).toBe("2 ** 8 = 256 and |\uf00c Done|");
+	});
+});
+
+describe("palette", () => {
+	test("danger uses explicit magenta background with bright white text and matching cap", () => {
+		expect(palette.pills?.danger).toEqual({ label: "\x1b[45m\x1b[97m", cap: "\x1b[35m" });
+		expect(palette.pills?.mode).toEqual({ label: "\x1b[46m\x1b[97m", cap: "\x1b[36m" });
+		expect(palette.pills?.owner).toEqual({ label: "\x1b[44m\x1b[97m", cap: "\x1b[34m" });
+	});
+	test("fallback theme without panel colors keeps error/danger and mode/neutral distinct", () => {
+		const sysTheme = {
+			fg: (color: string, text: string) => `<${color}>${text}</>`,
+			getFgAnsi: (color: string) => ({ success: "\x1b[32m", error: "\x1b[31m", warning: "\x1b[33m", accent: "\x1b[36m", text: "" }[color] ?? ""),
+			getBgAnsi: () => "\x1b[49m",
+		} as unknown as ThemeLike;
+		const sysPalette = createPalette(sysTheme);
+		expect(sysPalette.pills?.error).not.toEqual(sysPalette.pills?.danger);
+		expect(sysPalette.pills?.mode).not.toEqual(sysPalette.pills?.neutral);
+	});
 });
 
 test("arrows, checks and crosses take their colors", () => {
@@ -102,6 +205,13 @@ describe("reply guidance", () => {
 			expect(text).toContain(`**${word}:**`);
 			expect(plain(`x **${word}:** y`)).not.toBe(`x **<mdLink>${word}:</>** y`);
 		}
+	});
+	test("includes Plan, Review, green outcome rule, opening pair exception, and English pill rule", () => {
+		expect(text).toContain("[[Plan]]");
+		expect(text).toContain("[[Review]]");
+		expect(text).toContain("Every completed task, delivered change, or settled result carries one");
+		expect(text).toContain("**Result:** [[Implement]] [[Done]]");
+		expect(text).toContain("Always write the pill word in exact English");
 	});
 	test("addresses any user", () => expect(text).not.toMatch(/\bJohn\b|~\/dev/));
 });
