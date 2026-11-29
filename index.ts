@@ -192,6 +192,85 @@ export function toneOf(label: string): PillTone {
 	return "neutral";
 }
 
+type RGB = readonly [number, number, number];
+
+const DARK_PILLS: Record<PillTone, { bg: RGB; fg: RGB }> = {
+	success: { bg: [24, 62, 42], fg: [134, 239, 172] },
+	error: { bg: [86, 30, 40], fg: [254, 180, 190] },
+	warning: { bg: [74, 50, 16], fg: [253, 224, 96] },
+	neutral: { bg: [40, 54, 74], fg: [216, 226, 240] },
+	danger: { bg: [162, 28, 175], fg: [255, 255, 255] },
+	mode: { bg: [12, 108, 134], fg: [255, 255, 255] },
+	owner: { bg: [29, 78, 216], fg: [255, 255, 255] },
+};
+
+const LIGHT_PILLS: Record<PillTone, { bg: RGB; fg: RGB }> = {
+	success: { bg: [198, 240, 212], fg: [17, 74, 40] },
+	error: { bg: [254, 216, 216], fg: [145, 24, 24] },
+	warning: { bg: [253, 230, 166], fg: [113, 48, 12] },
+	neutral: { bg: [218, 227, 238], fg: [30, 41, 59] },
+	danger: { bg: [162, 28, 175], fg: [255, 255, 255] },
+	mode: { bg: [12, 108, 134], fg: [255, 255, 255] },
+	owner: { bg: [29, 78, 216], fg: [255, 255, 255] },
+};
+
+function parseAnsiRgb(ansi: string): RGB | undefined {
+	const truecolor = ansi.match(/\x1b\[(?:38|48);2;(\d+);(\d+);(\d+)m/);
+	if (truecolor) return [Number(truecolor[1]), Number(truecolor[2]), Number(truecolor[3])];
+	const idxMatch = ansi.match(/\x1b\[(?:38|48);5;(\d+)m/);
+	if (!idxMatch) return undefined;
+	const n = Number(idxMatch[1]);
+	if (n < 16 || n > 255) return undefined;
+	if (n >= 232) {
+		const g = 8 + (n - 232) * 10;
+		return [g, g, g];
+	}
+	const c = n - 16;
+	const steps = [0, 95, 135, 175, 215, 255];
+	return [steps[Math.floor(c / 36)], steps[Math.floor((c % 36) / 6)], steps[c % 6]];
+}
+
+function relativeLuminance([r, g, b]: RGB): number {
+	const [lr, lg, lb] = [r, g, b].map((v) => {
+		const s = v / 255;
+		return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+	});
+	return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+function contrastRatio(a: RGB, b: RGB): number {
+	const la = relativeLuminance(a);
+	const lb = relativeLuminance(b);
+	return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+function rgbPill(bg: RGB, fg: RGB): { label: string; cap: string } {
+	return {
+		label: `\x1b[48;2;${bg[0]};${bg[1]};${bg[2]}m\x1b[38;2;${fg[0]};${fg[1]};${fg[2]}m`,
+		cap: `\x1b[38;2;${bg[0]};${bg[1]};${bg[2]}m`,
+	};
+}
+
+function detectLightMode(theme: ThemeLike): boolean {
+	const forced = process.env.PI_EMPHASIS_THEME?.toLowerCase();
+	if (forced === "light") return true;
+	if (forced === "dark") return false;
+	const textRgb = parseAnsiRgb(theme.getFgAnsi("text" as never));
+	if (textRgb) {
+		const lum = relativeLuminance(textRgb);
+		if (lum < 0.35) return true;
+		if (lum > 0.45) return false;
+	}
+	const bgLums = (["selectedBg", "toolSuccessBg", "toolErrorBg"] as const)
+		.map((k) => parseAnsiRgb(theme.getBgAnsi(k as never)))
+		.filter((rgb): rgb is RGB => rgb !== undefined)
+		.map(relativeLuminance);
+	if (bgLums.length > 0) {
+		return bgLums.reduce((a, b) => a + b, 0) / bgLums.length > 0.45;
+	}
+	return false;
+}
+
 /** A background escape turned into the same color as a foreground, for pill caps. */
 function bgToFg(bg: string): string {
 	return bg.replace(/\x1b\[48;/g, "\x1b[38;").replace(/\x1b\[(4|10)([0-7])m/g, (_, p: string, n: string) => `\x1b[${p === "4" ? "3" : "9"}${n}m`);
@@ -201,30 +280,70 @@ const solid = (fgCode: number) => ({ label: `\x1b[${fgCode + 10}m\x1b[97m`, cap:
 
 export function createPalette(theme: ThemeLike, boldColor = "mdLink"): Palette {
 	const fg = (name: string) => (text: string) => theme.fg(name as never, text);
-	const tone = (labelFg: string, bg: string) => {
+	const isLight = detectLightMode(theme);
+	const presets = isLight ? LIGHT_PILLS : DARK_PILLS;
+	const useTruecolor =
+		/truecolor|24bit/i.test(process.env.COLORTERM ?? "") ||
+		[
+			theme.getFgAnsi("text" as never),
+			theme.getBgAnsi("toolSuccessBg" as never),
+			theme.getBgAnsi("toolErrorBg" as never),
+			theme.getBgAnsi("searchMatchBg" as never),
+			theme.getBgAnsi("selectedBg" as never),
+		].some((s) => /;2;/.test(s));
+
+	const tone = (pillTone: "success" | "error" | "warning" | "neutral", labelFg: string, bg: string) => {
 		const bgAnsi = theme.getBgAnsi(bg as never);
-		// A theme without its own panel colors (Pi's system theme when the terminal reports
-		// none) draws pills in reverse video: the tone's color becomes the background.
+		const fgAnsi = theme.getFgAnsi(labelFg as never);
+		// A theme without its own panel colors (Pi's system theme when the terminal reports none)
+		// uses curated dark/light Truecolor pills when supported, or reverse video on 16-color terminals.
 		if (!bgAnsi || /^\x1b\[49m$/.test(bgAnsi)) {
+			if (useTruecolor) return rgbPill(presets[pillTone].bg, presets[pillTone].fg);
 			if (labelFg === "text") return { label: "\x1b[90m\x1b[7m", cap: "\x1b[90m" };
-			const fgAnsi = theme.getFgAnsi(labelFg as never);
 			return { label: `${fgAnsi}\x1b[7m`, cap: fgAnsi };
 		}
-		return { label: bgAnsi + theme.getFgAnsi(labelFg as never), cap: bgToFg(bgAnsi) };
+		const bgRgb = parseAnsiRgb(bgAnsi);
+		if (bgRgb) {
+			const bgLum = relativeLuminance(bgRgb);
+			const harmonious = isLight ? bgLum >= 0.65 && bgLum <= 0.92 : bgLum >= 0.015 && bgLum <= 0.22;
+			if (!harmonious) {
+				if (useTruecolor) return rgbPill(presets[pillTone].bg, presets[pillTone].fg);
+				return { label: bgAnsi + fgAnsi, cap: bgToFg(bgAnsi) };
+			}
+			const fgRgb = parseAnsiRgb(fgAnsi);
+			if (fgRgb && contrastRatio(fgRgb, bgRgb) >= 4.5) {
+				return { label: bgAnsi + fgAnsi, cap: bgToFg(bgAnsi) };
+			}
+			if (fgRgb || useTruecolor) {
+				const presetFg = presets[pillTone].fg;
+				const bestFg =
+					contrastRatio(presetFg, bgRgb) >= 4.5
+						? presetFg
+						: contrastRatio([255, 255, 255], bgRgb) >= contrastRatio([18, 22, 28], bgRgb)
+							? ([255, 255, 255] as const)
+							: ([18, 22, 28] as const);
+				return {
+					label: `${bgAnsi}\x1b[38;2;${bestFg[0]};${bestFg[1]};${bestFg[2]}m`,
+					cap: bgToFg(bgAnsi),
+				};
+			}
+		}
+		return { label: bgAnsi + fgAnsi, cap: bgToFg(bgAnsi) };
 	};
+
 	return {
 		bold: fg(boldColor),
 		passed: fg("success"),
 		failed: fg("error"),
 		pills: {
-			success: tone("success", "toolSuccessBg"),
-			error: tone("error", "toolErrorBg"),
-			warning: tone("warning", "searchMatchBg"),
-			neutral: tone("text", "selectedBg"),
-			// Solid chips in the terminal's own magenta, cyan and blue: louder than the panel-colored tones.
-			danger: solid(35),
-			mode: solid(36),
-			owner: solid(34),
+			success: tone("success", "success", "toolSuccessBg"),
+			error: tone("error", "error", "toolErrorBg"),
+			warning: tone("warning", "warning", "searchMatchBg"),
+			neutral: tone("neutral", "text", "selectedBg"),
+			// Solid chips in curated Truecolor magenta/cyan/blue, falling back to ANSI 16-color on legacy terminals.
+			danger: useTruecolor ? rgbPill(presets.danger.bg, presets.danger.fg) : solid(35),
+			mode: useTruecolor ? rgbPill(presets.mode.bg, presets.mode.fg) : solid(36),
+			owner: useTruecolor ? rgbPill(presets.owner.bg, presets.owner.fg) : solid(34),
 		},
 		arrow: fg("accent"),
 		tree: fg("dim"),

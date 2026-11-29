@@ -123,6 +123,7 @@ Your own messages, inline code, fenced code and escaped asterisks are left alone
 Environment variables. Set them in the shell before starting Pi, or in your shell profile:
 
 - `PI_EMPHASIS_COLOR`: theme color for bold text (default `mdLink`).
+- `PI_EMPHASIS_THEME`: force `dark` or `light` pill palette (auto-detected from Pi's theme by default).
 - `PI_EMPHASIS_ROUND_CAPS=0`: square chips, for fonts without Nerd Font symbols.
 - `PI_EMPHASIS_PILL_ICONS=0`: no icons in pills or on labels.
 - `PI_EMPHASIS_GUIDANCE=0`: do not add the reply-style rules to the prompt.
@@ -136,8 +137,8 @@ To add a word, an icon or a synonym, edit the tables at the top of [`index.ts`](
 | `[[Done]]` as plain text | The extension is not loaded | Run `/reload`. Check that `pi list` shows pi-emphasis |
 | Boxes or question marks in or around pills | The terminal has no Nerd Font symbols | [Set up your terminal](#set-up-your-terminal), or turn icons and rounded ends off |
 | Icons that overlap the next letter | The font draws its icons two cells wide | Use the "Mono" variant of the Nerd Font, such as JetBrainsMono Nerd Font Mono |
-| Pills that are all one color, in reverse video | Pi's theme has no panel colors, which happens with the `system` theme when the terminal reports none | Choose a theme with `/theme`, such as `dark` |
-| Solid magenta, cyan or blue pills in odd shades | Those three use your terminal's own colors | Change the terminal's color theme |
+| Pills in the wrong dark/light shade on the `system` theme | The terminal exposes no RGB theme colors, so auto-detection defaults to dark | Set `PI_EMPHASIS_THEME=light` (or `dark`), or choose a theme with `/theme` |
+| Low contrast on a custom terminal palette (16-color mode) | The terminal is not reporting `COLORTERM=truecolor` | Enable truecolor in your terminal or set `PI_EMPHASIS_THEME=light` / `dark` |
 | Bold that looks no heavier than normal text | The terminal draws normal text at a medium weight, or its font has no real bold | Choose a font with a distinct bold. In Ghostty, `font-style-bold` selects a heavier face |
 | The agent writes no pills | The rules reach the agent only in Pi's terminal interface, and not when `PI_EMPHASIS_GUIDANCE=0` | Unset the variable. Print, JSON and RPC runs never get the rules |
 | Pills inside code blocks stay as typed | Code is left alone on purpose | Nothing to fix |

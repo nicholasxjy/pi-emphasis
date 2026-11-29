@@ -241,20 +241,129 @@ describe("what is left alone and bold boundaries", () => {
 });
 
 describe("palette", () => {
-	test("danger uses explicit magenta background with bright white text and matching cap", () => {
-		expect(palette.pills?.danger).toEqual({ label: "\x1b[45m\x1b[97m", cap: "\x1b[35m" });
-		expect(palette.pills?.mode).toEqual({ label: "\x1b[46m\x1b[97m", cap: "\x1b[36m" });
-		expect(palette.pills?.owner).toEqual({ label: "\x1b[44m\x1b[97m", cap: "\x1b[34m" });
+	const withEnv = (vars: Record<string, string | undefined>, fn: () => void) => {
+		const prev: Record<string, string | undefined> = {};
+		for (const [k, v] of Object.entries(vars)) {
+			prev[k] = process.env[k];
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
+		try {
+			fn();
+		} finally {
+			for (const [k, v] of Object.entries(prev)) {
+				if (v === undefined) delete process.env[k];
+				else process.env[k] = v;
+			}
+		}
+	};
+
+	const parsePair = (pillStyle: { label: string; cap: string }) => {
+		const bg = pillStyle.label.match(/\x1b\[48;2;(\d+);(\d+);(\d+)m/);
+		const fg = pillStyle.label.match(/\x1b\[38;2;(\d+);(\d+);(\d+)m/);
+		if (!bg || !fg) return undefined;
+		const rgb = (m: RegExpMatchArray) => [Number(m[1]), Number(m[2]), Number(m[3])] as const;
+		const lum = (c: readonly [number, number, number]) => {
+			const [r, g, b] = c.map((v) => {
+				const s = v / 255;
+				return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+			});
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const [l1, l2] = [lum(rgb(fg)), lum(rgb(bg))].sort((a, b) => b - a);
+		return { bg: rgb(bg), fg: rgb(fg), ratio: (l1 + 0.05) / (l2 + 0.05) };
+	};
+
+	test("dark truecolor theme keeps harmonious native soft pills and uses RGB solid pills", () => {
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: undefined }, () => {
+			const darkTheme = {
+				fg: (c: string, t: string) => `<${c}>${t}</>`,
+				getFgAnsi: (c: string) => ({
+					text: "\x1b[38;2;215;218;224m",
+					success: "\x1b[38;2;152;195;121m",
+					error: "\x1b[38;2;224;108;117m",
+					warning: "\x1b[38;2;229;192;123m",
+				}[c] ?? ""),
+				getBgAnsi: (c: string) => ({
+					toolSuccessBg: "\x1b[48;2;35;55;40m",
+					toolErrorBg: "\x1b[48;2;60;35;38m",
+					searchMatchBg: "\x1b[48;2;64;52;28m",
+					selectedBg: "\x1b[48;2;42;48;60m",
+				}[c] ?? ""),
+			} as unknown as ThemeLike;
+			const p = createPalette(darkTheme);
+			expect(p.pills?.success).toEqual({ label: "\x1b[48;2;35;55;40m\x1b[38;2;152;195;121m", cap: "\x1b[38;2;35;55;40m" });
+			expect(p.pills?.danger).toEqual({ label: "\x1b[48;2;162;28;175m\x1b[38;2;255;255;255m", cap: "\x1b[38;2;162;28;175m" });
+			expect(p.pills?.mode).toEqual({ label: "\x1b[48;2;12;108;134m\x1b[38;2;255;255;255m", cap: "\x1b[38;2;12;108;134m" });
+			expect(p.pills?.owner).toEqual({ label: "\x1b[48;2;29;78;216m\x1b[38;2;255;255;255m", cap: "\x1b[38;2;29;78;216m" });
+			expect(p.pills?.danger.label).not.toContain("\x1b[97m");
+		});
 	});
-	test("fallback theme without panel colors keeps error/danger and mode/neutral distinct", () => {
-		const sysTheme = {
-			fg: (color: string, text: string) => `<${color}>${text}</>`,
-			getFgAnsi: (color: string) => ({ success: "\x1b[32m", error: "\x1b[31m", warning: "\x1b[33m", accent: "\x1b[36m", text: "" }[color] ?? ""),
+
+	test("light truecolor theme auto-detects light mode and fixes harsh or low-contrast theme pills", () => {
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: undefined }, () => {
+			const lightTheme = {
+				fg: (c: string, t: string) => `<${c}>${t}</>`,
+				getFgAnsi: (c: string) => ({
+					text: "\x1b[38;2;31;35;40m", // dark text -> auto-detect light mode
+					success: "\x1b[38;2;22;101;52m",
+					error: "\x1b[38;2;185;28;28m",
+					warning: "\x1b[38;2;202;138;4m", // low contrast on light yellow bg
+				}[c] ?? ""),
+				getBgAnsi: (c: string) => ({
+					toolSuccessBg: "\x1b[48;2;0;128;0m", // harsh saturated dark green in light mode -> replaced
+					toolErrorBg: "\x1b[48;2;254;226;226m", // soft pastel pink -> kept
+					searchMatchBg: "\x1b[48;2;254;240;138m", // soft pastel yellow, but fg contrast < 4.5 -> fg upgraded
+					selectedBg: "\x1b[48;2;226;232;240m",
+				}[c] ?? ""),
+			} as unknown as ThemeLike;
+			const p = createPalette(lightTheme);
+			expect(p.pills?.success).toEqual({ label: "\x1b[48;2;198;240;212m\x1b[38;2;17;74;40m", cap: "\x1b[38;2;198;240;212m" });
+			expect(p.pills?.error).toEqual({ label: "\x1b[48;2;254;226;226m\x1b[38;2;185;28;28m", cap: "\x1b[38;2;254;226;226m" });
+			expect(parsePair(p.pills!.warning)!.ratio).toBeGreaterThanOrEqual(4.5);
+			expect(p.pills?.mode.label).toContain("\x1b[38;2;255;255;255m");
+			expect(p.pills?.mode.label).not.toContain("\x1b[97m");
+		});
+	});
+
+	test("PI_EMPHASIS_THEME switches system-theme truecolor pills between dark and light presets with >= 5.5 WCAG contrast", () => {
+		const sysTruecolorTheme = {
+			fg: (c: string, t: string) => `<${c}>${t}</>`,
+			getFgAnsi: () => "",
 			getBgAnsi: () => "\x1b[49m",
 		} as unknown as ThemeLike;
-		const sysPalette = createPalette(sysTheme);
-		expect(sysPalette.pills?.error).not.toEqual(sysPalette.pills?.danger);
-		expect(sysPalette.pills?.mode).not.toEqual(sysPalette.pills?.neutral);
+
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: "light" }, () => {
+			const lightP = createPalette(sysTruecolorTheme);
+			expect(lightP.pills?.success).toEqual({ label: "\x1b[48;2;198;240;212m\x1b[38;2;17;74;40m", cap: "\x1b[38;2;198;240;212m" });
+			for (const style of Object.values(lightP.pills!)) {
+				expect(parsePair(style)!.ratio).toBeGreaterThanOrEqual(5.5);
+			}
+		});
+
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: "dark" }, () => {
+			const darkP = createPalette(sysTruecolorTheme);
+			expect(darkP.pills?.success).toEqual({ label: "\x1b[48;2;24;62;42m\x1b[38;2;134;239;172m", cap: "\x1b[38;2;24;62;42m" });
+			for (const style of Object.values(darkP.pills!)) {
+				expect(parsePair(style)!.ratio).toBeGreaterThanOrEqual(5.5);
+			}
+		});
+	});
+
+	test("16-color fallback without COLORTERM keeps solid ANSI pills and distinct tones", () => {
+		withEnv({ COLORTERM: undefined, PI_EMPHASIS_THEME: undefined }, () => {
+			const sysTheme = {
+				fg: (color: string, text: string) => `<${color}>${text}</>`,
+				getFgAnsi: (color: string) => ({ success: "\x1b[32m", error: "\x1b[31m", warning: "\x1b[33m", accent: "\x1b[36m", text: "" }[color] ?? ""),
+				getBgAnsi: () => "\x1b[49m",
+			} as unknown as ThemeLike;
+			const sysPalette = createPalette(sysTheme);
+			expect(sysPalette.pills?.danger).toEqual({ label: "\x1b[45m\x1b[97m", cap: "\x1b[35m" });
+			expect(sysPalette.pills?.mode).toEqual({ label: "\x1b[46m\x1b[97m", cap: "\x1b[36m" });
+			expect(sysPalette.pills?.owner).toEqual({ label: "\x1b[44m\x1b[97m", cap: "\x1b[34m" });
+			expect(sysPalette.pills?.error).not.toEqual(sysPalette.pills?.danger);
+			expect(sysPalette.pills?.mode).not.toEqual(sysPalette.pills?.neutral);
+		});
 	});
 });
 
