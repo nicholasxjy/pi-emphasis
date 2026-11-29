@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CONTEXT_WORDS, VOCABULARY, createPalette, decorate, replyGuidance, toneOf, type ThemeLike } from "../index.ts";
+import { CONTEXT_WORDS, VOCABULARY, colorBold, createPalette, decorate, replyGuidance, toneOf, type ThemeLike } from "../index.ts";
 
 // A theme whose colors are readable tags, so tests can assert on what was colored.
 const theme = {
@@ -150,7 +150,7 @@ describe("labels", () => {
 	test("a leading bold label takes an icon, after list markers, checkboxes, blockquotes, and tree pipes", () => {
 		expect(plain("**Cause:** x")).toBe("**<mdLink>\uf0e7 Cause:</>** x");
 		expect(plain("**Result：** [[Done]]")).toBe("**<mdLink>\uf11e Result：</>** |\uf00c Done|");
-		expect(plain("**计划：** [[Plan]]")).toBe("**<mdLink>\uf0ae 计划：</>** |\uf0ae Plan|");
+		expect(plain("**计划：** 第一阶段")).toBe("**<mdLink>\uf0ae 计划：</>** 第一阶段");
 		expect(plain("**结果：** [[Done]]")).toBe("**<mdLink>\uf11e 结果：</>** |\uf00c Done|");
 		expect(plain("**原因：** x")).toBe("**<mdLink>\uf0e7 原因：</>** x");
 		expect(plain("**修复：** x")).toBe("**<mdLink>\uf0ad 修复：</>** x");
@@ -168,6 +168,46 @@ describe("labels", () => {
 		expect(plain("| **Result** | [[Done]] |")).toBe("| **<mdLink>Result</>** | |\uf00c Done| |");
 	});
 	test("bold later in a line gets color but no icon", () => expect(plain("see **Cause** here")).toBe("see **<mdLink>Cause</>** here"));
+});
+
+describe("duplicate label and pill deduplication", () => {
+	test("drops a bold lead label that repeats the opening pill", () => {
+		expect(plain("- **Result** [[Result]] [[Done]] text")).toBe("- |\uf11e Result| |\uf00c Done| text");
+		expect(plain("**Result:** [[Result]] [[Done]]")).toBe("|\uf11e Result| |\uf00c Done|");
+		expect(plain("- **Result**: [[Result]] [[Done]]")).toBe("- |\uf11e Result| |\uf00c Done|");
+		expect(plain("**Plan:** [[Plan]] [[Decision]]")).toBe("|\uf0ae Plan| |\uf126 Decision|");
+		expect(plain("**计划：** [[Plan]]")).toBe("|\uf0ae Plan|");
+		expect(plain("**结果：** [[Result]] [[Done]]")).toBe("|\uf11e Result| |\uf00c Done|");
+		expect(plain("**总结：** [[Result]]")).toBe("|\uf11e Result|");
+		expect(plain("**Review:** [[Review]]")).toBe("|\uf086 Review|");
+		expect(plain("**审查：** [[Review]]")).toBe("|\uf086 Review|");
+		expect(plain("**Decision:** [[Decision]]")).toBe("|\uf126 Decision|");
+		expect(plain("**决策：** [[Decision]]")).toBe("|\uf126 Decision|");
+		expect(plain("**Fix:** [[Fixed]]")).toBe("|\uf0ad Fixed|");
+		expect(plain("**Risk:** [[At risk]]")).toBe("|\uf071 At risk|");
+		expect(plain("**Cost:** [[Costs money]]")).toBe("|\uf155 Costs money|");
+		expect(plain("**Done:** [[Completed]]")).toBe("|\uf00c Done|");
+		expect(plain("  │   ├── **Result:** [[Result]] [[Done]]")).toBe("  <dim>│</>   <dim>├──</> |\uf11e Result| |\uf00c Done|");
+		expect(plain("- [x] **Plan:** [[Plan]] step 1")).toBe("- [x] |\uf0ae Plan| step 1");
+	});
+	test("drops a heading label that repeats the opening pill", () => {
+		expect(plain("## Result [[Result]]")).toBe("## |\uf11e Result|");
+		expect(plain("## Plan: [[Plan]] Phase 1")).toBe("## |\uf0ae Plan| Phase 1");
+		expect(plain("## **Result:** [[Result]] [[Done]]")).toBe("## |\uf11e Result| |\uf00c Done|");
+	});
+	test("keeps distinct labels and descriptive headings before pills", () => {
+		expect(plain("**Result:** [[Done]] ok")).toBe("**<mdLink>\uf11e Result:</>** |\uf00c Done| ok");
+		expect(plain("**Status:** [[Result]] [[Done]]")).toBe("**<mdLink>\uf012 Status:</>** |\uf11e Result| |\uf00c Done|");
+		expect(plain("**Finding:** [[Investigate]] x")).toBe("**<mdLink>\uf002 Finding:</>** |\uf002 Investigate| x");
+		expect(plain("**Risk:** [[Shared]] x")).toBe("**<mdLink>\uf071 Risk:</>** |\uf0c0 Shared| x");
+		expect(plain("**Next:** [[Decision]] x")).toBe("**<mdLink>\uf061 Next:</>** |\uf126 Decision| x");
+		expect(plain("**Plan: Phase 1** [[Plan]]")).toBe("**<mdLink>\uf0ae Plan: Phase 1</>** |\uf0ae Plan|");
+		expect(plain("## Migration [[Done]]")).toBe("## Migration |\uf00c Done|");
+		expect(plain("## Result [[Done]]")).toBe("## \uf11e Result |\uf00c Done|");
+	});
+	test("does not strip when palette does not render pills", () => {
+		expect(colorBold("**Result:** [[Result]]", (t) => `<b>${t}</b>`)).toBe("**<b>\uf11e Result:</b>** [[Result]]");
+	});
 });
 
 describe("action lead-ins", () => {
@@ -261,8 +301,9 @@ describe("reply guidance", () => {
 		expect(text).toContain("*never* [[Implement]]");
 		expect(text).toContain("[[Result]] [[Done]]");
 		expect(text).toContain("Every completed task, delivered change, or settled result carries one");
-		expect(text).toContain("**Plan:** [[Plan]] [[Decision]]");
+		expect(text).toContain("[[Plan]] [[Decision]]");
 		expect(text).toContain("**Status:** [[Result]] [[Done]]");
+		expect(text).toContain("do not repeat that same word as a bold label");
 		expect(text).toContain("Always write the pill word in exact English");
 		expect(text.match(/Labels with an icon: [^\n]+/)?.[0]).not.toContain("计划");
 	});

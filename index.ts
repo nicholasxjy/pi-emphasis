@@ -232,10 +232,29 @@ export function createPalette(theme: ThemeLike, boldColor = "mdLink"): Palette {
 	};
 }
 
+const LABEL_PILL_EQUIV: Record<string, string> = {
+	results: "result", plans: "plan", decisions: "decision",
+	fix: "fixed", fixes: "fixed", "修复": "fixed", "修复方案": "fixed",
+	risk: "at risk", risks: "at risk", "风险": "at risk",
+	cost: "costs money", "成本": "costs money", "费用": "costs money",
+	"决策": "decision",
+};
+
+function isRedundantLabel(rawLabel: string, pillContent: string): boolean {
+	const cleaned = rawLabel.replace(OWN_ICON, "").replace(/[:：\s]+$/, "").replace(/\s+/g, " ").trim().toLowerCase();
+	if (!cleaned) return false;
+	const pillKey = splitLabel(pillContent).key;
+	const mapped = LABEL_PILL_EQUIV[cleaned];
+	if (mapped) return mapped === pillKey;
+	if (!KNOWN.includes(cleaned)) return false;
+	return splitLabel(cleaned).key === pillKey;
+}
+
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 // Tokenize inline code and [[pill]] spans of 1-48 characters before scanning prose marks.
 const TOKENS = /(\[\[[^\[\]\n]{1,48}\]\]|`+[^`]*?`+)/g;
 const PROSE_MARKS = /(\\*)(\*\*|__)|[✓✔]|[✗✘]|→|[├└]──|│/g;
+const HEADING_BEFORE_PILL = /^(?:\*\*([^*`\n]{1,32})\*\*|([^\[\]`\n]{1,32}?))[:：]?\s*(\[\[[^\[\]\n]{1,48}\]\])(.*)$/;
 
 /** Apply colors to assistant Markdown, leaving code blocks, inline code and heading base colors alone. */
 export function decorate(markdown: string, palette: Palette): string {
@@ -251,7 +270,16 @@ export function decorate(markdown: string, palette: Palette): string {
 			fence = fenceMatch[1];
 			out.push(line);
 		} else if (/^ {0,3}#{1,6}\s/.test(line)) {
-			out.push(line.replace(/^( {0,3}#{1,6}\s+)(.+)$/, (_, hashes: string, title: string) => hashes + decorateHeading(withLabelIcon(title), palette))); // Pi already colors headings.
+			out.push(
+				line.replace(/^( {0,3}#{1,6}\s+)(.+)$/, (_, hashes: string, rawTitle: string) => {
+					const title = palette.pills
+						? rawTitle.replace(HEADING_BEFORE_PILL, (m, boldLbl: string | undefined, plainLbl: string | undefined, firstPill: string, rest: string) =>
+								isRedundantLabel(boldLbl ?? plainLbl ?? "", firstPill.slice(2, -2)) ? `${firstPill}${rest}` : m,
+							)
+						: rawTitle;
+					return hashes + decorateHeading(withLabelIcon(title), palette);
+				}),
+			); // Pi already colors headings.
 		} else {
 			out.push(decorateLine(line, palette, open, close));
 		}
@@ -289,6 +317,7 @@ function withLabelIcon(label: string, hasTrailingColon = false): string {
 
 // A line's leading bold label, after an optional blockquote, nested tree pipes, list/checkbox marker, or tree connector.
 const LEAD_LABEL = /^(\s*(?:>\s*)*(?:[│\s])*(?:(?:[-*+]|\d+[.)])\s*(?:\[[ xX]\]\s*)?)?(?:[├└]──\s*)?\*\*)([^*`\n]{1,32})(\*\*)([:：]?)/;
+const LEAD_BEFORE_PILL = /^(\s*(?:>\s*)*(?:[│\s])*(?:(?:[-*+]|\d+[.)])\s*(?:\[[ xX]\]\s*)?)?(?:[├└]──\s*)?)\*\*([^*`\n]{1,32})\*\*[:：]?\s*(\[\[[^\[\]\n]{1,48}\]\])/;
 
 function pill(label: string, palette: Palette): string {
 	const style = palette.pills![toneOf(label)];
@@ -327,7 +356,12 @@ function decorateHeading(title: string, palette: Palette): string {
 }
 
 function decorateLine(line: string, palette: Palette, open: string, close: string): string {
-	const labeled = line.replace(
+	const deduped = palette.pills
+		? line.replace(LEAD_BEFORE_PILL, (match, prefix: string, label: string, firstPill: string) =>
+				isRedundantLabel(label, firstPill.slice(2, -2)) ? `${prefix}${firstPill}` : match,
+			)
+		: line;
+	const labeled = deduped.replace(
 		LEAD_LABEL,
 		(_, before: string, label: string, after: string, colon: string) => before + withLabelIcon(label, Boolean(colon)) + after + colon,
 	);
@@ -400,7 +434,7 @@ export function replyGuidance(): string {
 	const v = VOCABULARY;
 	return `These rules shape replies written to the user in this terminal. It colors pills, adds icons, and cannot change text size.
 
-- **Label every reply.** Start the first substantive line with a bold label, even for a one-line update, and give each subject in a multi-part reply a short heading or a bullet with a bold lead label. Write the label as a plain word; the terminal adds its icon. Never type icon glyphs. Labels with an icon: ${CORE_LABELS.join(", ")}. Prefer these; any other label shows without an icon.
+- **Label every reply.** Start the first substantive line with a bold label, even for a one-line update, and give each subject in a multi-part reply a short heading or a bullet with a bold lead label—unless the line already opens with a work-kind or status pill, in which case do not repeat that same word as a bold label (never write \`**Result:** [[Result]]\`, \`**Plan:** [[Plan]]\`, \`**Review:** [[Review]]\`, or \`**Decision:** [[Decision]]\`). Write the label as a plain word; the terminal adds its icon. Never type icon glyphs. Labels with an icon: ${CORE_LABELS.join(", ")}. Prefer these; any other label shows without an icon.
 - **Shape follows information.** Use \`├──\` and \`└──\` for what belongs to what, \`→\` for a sequence, \`✓\` or \`✗\` beside a checked item. Write tree rows as indented lines directly under their parent with no list dash, one line per row. A one-line answer can stay one line.
 - **Bold the anchor terms.** Treat the projects, components, choices, options, and statuses under discussion as the nodes of a graph, and bold them where they carry the point: a first mention in a section, a bullet's lead label such as **Cause:**, and the recommendation or decision the user must make. One to three bold spans per paragraph or bullet; bolding every noun erases the signal. Italicize sparingly, for contrast and meaning-changing words such as *not*, *only*, or *unverified*.
 - **Pills are required, not optional.** A pill is \`[[Word]]\` beside the subject it describes; the terminal colors it and adds its icon from the word. A pill names a state or an ask, never an adjective. Always write the pill word in exact English from the lists below, even when replying in another language, so the same state always reads the same:
@@ -419,7 +453,7 @@ export function replyGuidance(): string {
     - [[Result]]: the final outcome or completed delivery at the end of a task — when concluding a task and reporting the final result, always use [[Result]] paired with the outcome pill (such as [[Result]] [[Done]], [[Result]] [[Fixed]], [[Result]] [[Passed]], or [[Result]] [[Failed]]), *never* [[Implement]].
   - **Blue, ownership:** ${pills(v.owner.core)} beside any program, file, service, or configuration you changed or propose to change outside the task's own files: created by this task, also used by others, or belonging to someone else.
   - **Soft blue, context:** ${pills(CONTEXT_WORDS)}, and any other short label.
-- **Pill placement.** Mark evidence claims with [[Observed]] (witnessed in the real system), [[Inferred]] (reasoned from other signals), or [[Unverified]] (not checked). A known word may carry short detail: [[Passed 12/12]], [[Failed: 3 tests]]. One pill per bullet or table cell, with three exceptions: an opening line pairing the work-kind pill with the overall outcome pill (such as \`**Plan:** [[Plan]] [[Decision]] ...\` or \`**Status:** [[Result]] [[Done]] ...\`), a sequence line joined by \`→\`, and a scoreboard, which is one line of counts such as [[Done 6]] [[Failed 1]] [[Needs you 1]] under the opening sentence of a long report. In a long reply, repeat every [[Needs you]] and [[Decision]] in a closing line. Never put pills in headings, and do not invent new status words.
+- **Pill placement.** Mark evidence claims with [[Observed]] (witnessed in the real system), [[Inferred]] (reasoned from other signals), or [[Unverified]] (not checked). A known word may carry short detail: [[Passed 12/12]], [[Failed: 3 tests]]. One pill per bullet or table cell, with three exceptions: an opening line pairing the work-kind pill with the overall outcome pill (such as \`[[Plan]] [[Decision]] ...\`, \`[[Result]] [[Done]] ...\`, or \`**Status:** [[Result]] [[Done]] ...\`), a sequence line joined by \`→\`, and a scoreboard, which is one line of counts such as [[Done 6]] [[Failed 1]] [[Needs you 1]] under the opening sentence of a long report. In a long reply, repeat every [[Needs you]] and [[Decision]] in a closing line. Never put pills in headings, and do not invent new status words.
 - **Every attention pill carries its action.** Follow the pill with the one fact the user needs to act on it, introduced by a bold lead-in word ending in a colon. These lead-ins get an icon: ${CORE_ACTIONS.join(", ")}. Required for every red, yellow, and solid magenta pill and for [[Inferred]]; optional for green ones.
   - [[Unverified]] means you *could not* check. If you can run the check yourself, run it and report the result instead. Otherwise give the fastest check and who can run it: "the new color on your screen. **Check:** reload and look at the first pill."
   - [[Needs you]]: the exact action and what it unblocks. "**Do:** sign in to the staging dashboard; then I can read the deploy log."
