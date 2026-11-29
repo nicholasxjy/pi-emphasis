@@ -25,6 +25,7 @@ describe("pill tone", () => {
 	});
 	test("a longer word that starts like a known one is not that word", () => {
 		expect(toneOf("Donezo")).toBe("neutral");
+		expect(toneOf("Done3")).toBe("neutral");
 		expect(toneOf("完成度")).toBe("neutral");
 	});
 });
@@ -43,19 +44,44 @@ describe("pills", () => {
 		expect(plain("[[Resolved]]")).toBe("|\uf0ad Fixed|");
 		expect(plain("[[Planning]]")).toBe("|\uf0ae Plan|");
 		expect(plain("[[Design]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[Proposal]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[Spec]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[Architecture]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[RFC]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[Action plan]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[Implementation plan]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[Implement plan]]")).toBe("|\uf0ae Plan|");
 		expect(plain("[[Audit]]")).toBe("|\uf002 Investigate|");
 		expect(plain("[[Diagnose]]")).toBe("|\uf002 Investigate|");
 		expect(plain("[[Needs review]]")).toBe("|\uf0e5 Needs review|");
+		expect(plain("[[Pending review]]")).toBe("|\uf0e5 Needs review|");
+		expect(plain("[[Awaiting review]]")).toBe("|\uf0e5 Needs review|");
+		expect(plain("[[Planned]]")).toBe("|\uf017 Pending|");
+		expect(plain("[[Not started]]")).toBe("|\uf017 Pending|");
+		expect(plain("[[TBD]]")).toBe("|\uf017 Pending|");
+		expect(plain("[[WIP]]")).toBe("|\uf110 In progress|");
+		expect(plain("[[N/A]]")).toBe("|\uf04e Skipped|");
 	});
-	test("Chinese status synonyms normalize to canonical English pills", () => {
+	test("Chinese status synonyms normalize to canonical English pills and allow adjacent digits", () => {
 		expect(plain("[[完成]]")).toBe("|\uf00c Done|");
 		expect(plain("[[已完成]]")).toBe("|\uf00c Done|");
+		expect(plain("[[已完成3/3]]")).toBe("|\uf00c Done 3/3|");
 		expect(plain("[[成功]]")).toBe("|\uf00c Done|");
 		expect(plain("[[已修复]]")).toBe("|\uf0ad Fixed|");
 		expect(plain("[[失败]]")).toBe("|\uf00d Failed|");
 		expect(plain("[[进行中]]")).toBe("|\uf110 In progress|");
+		expect(plain("[[进行中50%]]")).toBe("|\uf110 In progress 50%|");
 		expect(plain("[[未验证]]")).toBe("|\uf128 Unverified|");
+		expect(plain("[[未开始]]")).toBe("|\uf017 Pending|");
+		expect(plain("[[待审阅]]")).toBe("|\uf0e5 Needs review|");
+		expect(plain("[[待审查]]")).toBe("|\uf0e5 Needs review|");
 		expect(plain("[[计划]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[方案]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[设计]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[设计方案]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[实施计划]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[执行计划]]")).toBe("|\uf0ae Plan|");
+		expect(plain("[[实现计划]]")).toBe("|\uf0ae Plan|");
 		expect(plain("[[审查]]")).toBe("|\uf086 Review|");
 	});
 	test("canonical casing normalizes lowercase and uppercase words", () => {
@@ -108,14 +134,24 @@ describe("labels", () => {
 	test("a heading takes an icon from its word and decorates pills and marks", () => {
 		expect(plain("## Finding")).toBe("## \uf002 Finding");
 		expect(plain("## Plan: Phase 1")).toBe("## \uf0ae Plan: Phase 1");
+		expect(plain("## 计划：第一阶段")).toBe("## \uf0ae 计划：第一阶段");
+		expect(plain("## **Plan**")).toBe("## \uf0ae **Plan**");
 		expect(plain("## Results")).toBe("## \uf11e Results");
 		expect(plain("## Migration [[Done]]")).toBe("## Migration |\uf00c Done|");
 	});
 	test("an unknown heading is untouched", () => expect(plain("## What happened")).toBe("## What happened"));
-	test("a leading bold label takes an icon, after list markers, blockquotes, and tree pipes", () => {
+	test("a leading bold label takes an icon, after list markers, checkboxes, blockquotes, and tree pipes", () => {
 		expect(plain("**Cause:** x")).toBe("**<mdLink>\uf0e7 Cause:</>** x");
 		expect(plain("**Result：** [[Done]]")).toBe("**<mdLink>\uf11e Result：</>** |\uf00c Done|");
+		expect(plain("**计划：** [[Plan]]")).toBe("**<mdLink>\uf0ae 计划：</>** |\uf0ae Plan|");
+		expect(plain("**结果：** [[Done]]")).toBe("**<mdLink>\uf11e 结果：</>** |\uf00c Done|");
+		expect(plain("**原因：** x")).toBe("**<mdLink>\uf0e7 原因：</>** x");
+		expect(plain("**修复：** x")).toBe("**<mdLink>\uf0ad 修复：</>** x");
+		expect(plain("**风险：** x")).toBe("**<mdLink>\uf071 风险：</>** x");
+		expect(plain("**下一步：** [[Needs you]]")).toBe("**<mdLink>\uf061 下一步：</>** |\uf007 Needs you|");
 		expect(plain("- **Fix:** x")).toBe("- **<mdLink>\uf0ad Fix:</>** x");
+		expect(plain("- [x] **Result:** [[Done]]")).toBe("- [x] **<mdLink>\uf11e Result:</>** |\uf00c Done|");
+		expect(plain("- [ ] **Plan:** [[Pending]]")).toBe("- [ ] **<mdLink>\uf0ae Plan:</>** |\uf017 Pending|");
 		expect(plain("1) **Result:** x")).toBe("1) **<mdLink>\uf11e Result:</>** x");
 		expect(plain("> **Risk:** x")).toBe("> **<mdLink>\uf071 Risk:</>** x");
 		expect(plain("  ├── **Risk:** x")).toBe("  <dim>├──</> **<mdLink>\uf071 Risk:</>** x");
@@ -131,6 +167,10 @@ describe("action lead-ins", () => {
 	test("take an icon anywhere in a line when they end in a colon inside or outside bold", () => {
 		expect(plain("[[Unverified]] red pills. **Check:** run it")).toBe("|\uf128 Unverified| red pills. **<mdLink>\uf046 Check:</>** run it");
 		expect(plain("[[Unverified]] red pills. **Check**: run it")).toBe("|\uf128 Unverified| red pills. **<mdLink>\uf046 Check</>**\: run it");
+		expect(plain("[[Unverified]] x。**检查：** y")).toBe("|\uf128 Unverified| x。**<mdLink>\uf046 检查：</>** y");
+		expect(plain("- **检查**: y")).toBe("- **<mdLink>\uf046 检查</>**\: y");
+		expect(plain("[[Needs you]] x。**执行：** y")).toBe("|\uf007 Needs you| x。**<mdLink>\uf0a4 执行：</>** y");
+		expect(plain("[[Done]] x。**查看：** y")).toBe("|\uf00c Done| x。**<mdLink>\uf08e 查看：</>** y");
 		expect(plain("- **Do**: sign in")).toBe("- **<mdLink>\uf0a4 Do</>**\: sign in");
 		expect(plain("- **Unblock:** access")).toBe("- **<mdLink>\uf09c Unblock:</>** access");
 	});
@@ -209,9 +249,13 @@ describe("reply guidance", () => {
 	test("includes Plan, Review, green outcome rule, opening pair exception, and English pill rule", () => {
 		expect(text).toContain("[[Plan]]");
 		expect(text).toContain("[[Review]]");
+		expect(text).toContain("**this reply** performs");
+		expect(text).toContain("*never* [[Implement]]");
 		expect(text).toContain("Every completed task, delivered change, or settled result carries one");
+		expect(text).toContain("**Plan:** [[Plan]] [[Decision]]");
 		expect(text).toContain("**Result:** [[Implement]] [[Done]]");
 		expect(text).toContain("Always write the pill word in exact English");
+		expect(text.match(/Labels with an icon: [^\n]+/)?.[0]).not.toContain("计划");
 	});
 	test("addresses any user", () => expect(text).not.toMatch(/\bJohn\b|~\/dev/));
 });

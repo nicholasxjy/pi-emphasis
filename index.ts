@@ -44,7 +44,9 @@ export const VOCABULARY: Record<Exclude<PillTone, "neutral">, { core: string[]; 
 		also: [
 			"needs review", "waiting", "todo", "stale", "draft", "warning", "caution", "untested", "unchecked",
 			"running", "working", "queued", "cancelled", "canceled", "aborted", "deprecated", "outdated",
+			"planned", "not started", "tbd", "wip", "n/a", "pending review", "awaiting review",
 			"进行中", "待定", "等待", "未验证", "待确认", "需确认", "跳过", "已跳过", "部分完成",
+			"未开始", "待开始", "待审阅", "待审查", "待复核",
 		],
 	},
 	success: {
@@ -58,7 +60,12 @@ export const VOCABULARY: Record<Exclude<PillTone, "neutral">, { core: string[]; 
 	danger: { core: ["Costs money", "Destructive", "Irreversible"], also: [] },
 	mode: {
 		core: ["Brainstorm", "Investigate", "Plan", "Preview", "Implement", "Review", "Qualify"],
-		also: ["planning", "design", "roadmap", "research", "diagnose", "debug", "audit", "计划", "规划", "排查", "审查"],
+		also: [
+			"planning", "design", "roadmap", "proposal", "spec", "architecture", "rfc",
+			"action plan", "implementation plan", "implement plan",
+			"research", "diagnose", "debug", "audit",
+			"计划", "规划", "方案", "设计", "设计方案", "实施计划", "执行计划", "实现计划", "排查", "审查",
+		],
 	},
 	owner: { core: ["Owned", "Shared", "Foreign"], also: [] },
 };
@@ -96,28 +103,48 @@ const SYNONYMS: Record<string, string> = {
 	resolved: "Fixed", solved: "Fixed", "已修复": "Fixed",
 	fail: "Failed", failing: "Failed", error: "Failed", "失败": "Failed", "报错": "Failed", "错误": "Failed",
 	"阻塞": "Blocked", timeout: "Timed out", "超时": "Timed out",
-	waiting: "Pending", queued: "Pending", "待定": "Pending", "等待": "Pending",
-	running: "In progress", working: "In progress", "进行中": "In progress",
+	waiting: "Pending", queued: "Pending", planned: "Pending", "not started": "Pending", tbd: "Pending",
+	"待定": "Pending", "等待": "Pending", "未开始": "Pending", "待开始": "Pending",
+	running: "In progress", working: "In progress", wip: "In progress", "进行中": "In progress",
 	untested: "Unverified", unchecked: "Unverified", "未验证": "Unverified",
 	"待确认": "Needs you", "需确认": "Needs you", "部分完成": "Partial",
-	cancelled: "Skipped", canceled: "Skipped", aborted: "Skipped", "跳过": "Skipped", "已跳过": "Skipped",
+	"pending review": "Needs review", "awaiting review": "Needs review", "待审阅": "Needs review", "待审查": "Needs review", "待复核": "Needs review",
+	cancelled: "Skipped", canceled: "Skipped", aborted: "Skipped", "n/a": "Skipped", "跳过": "Skipped", "已跳过": "Skipped",
 	deprecated: "Stale", outdated: "Stale", caution: "Warning",
-	planning: "Plan", design: "Plan", roadmap: "Plan", "计划": "Plan", "规划": "Plan",
+	planning: "Plan", design: "Plan", roadmap: "Plan", proposal: "Plan", spec: "Plan", architecture: "Plan", rfc: "Plan",
+	"action plan": "Plan", "implementation plan": "Plan", "implement plan": "Plan",
+	"计划": "Plan", "规划": "Plan", "方案": "Plan", "设计": "Plan", "设计方案": "Plan", "实施计划": "Plan", "执行计划": "Plan", "实现计划": "Plan",
 	research: "Investigate", diagnose: "Investigate", debug: "Investigate", audit: "Investigate", "排查": "Investigate",
 	"审查": "Review",
 };
 
+const CORE_LABELS = [
+	"Finding", "Result", "Status", "Evidence", "Cause", "Effect", "Fix", "Risk", "Limits", "Cost",
+	"Decision", "Options", "Plan", "Next", "Why", "How", "Rule", "Example", "Checked", "Verdict",
+	"Rollback", "Undo", "Review", "Scoreboard", "Terminal", "Folder", "File", "Branch", "Ideas",
+	"Pills", "Colors", "Icons",
+];
+
 /** The icon a heading or a line's leading bold label takes from its word. */
 const LABEL_ICONS: Record<string, string> = {
-	finding: "\uf002", findings: "\uf002", terminal: "\uf120", folder: "\uf07b", file: "\uf15b", files: "\uf15b",
-	branch: "\uf126", branches: "\uf126", review: "\uf06e", ideas: "\uf0eb", idea: "\uf0eb",
-	cause: "\uf0e7", causes: "\uf0e7", fix: "\uf0ad", fixes: "\uf0ad", risk: "\uf071", risks: "\uf071",
-	limits: "\uf071", limit: "\uf071", next: "\uf061", rollback: "\uf0e2", undo: "\uf0e2",
-	options: "\uf0ca", option: "\uf0ca", result: "\uf11e", results: "\uf11e", summary: "\uf11e",
-	why: "\uf059", how: "\uf013", cost: "\uf155", rule: "\uf0e3", rules: "\uf0e3",
-	example: "\uf121", examples: "\uf121", checked: "\uf00c", pills: "\uf02b", colors: "\uf1fc", icons: "\uf005",
-	scoreboard: "\uf080", verdict: "\uf0e3", effect: "\uf140", evidence: "\uf06e",
-	plan: "\uf0ae", plans: "\uf0ae", steps: "\uf0ae", status: "\uf012", decision: "\uf126", decisions: "\uf126",
+	finding: "\uf002", findings: "\uf002", "发现": "\uf002", "排查": "\uf002",
+	terminal: "\uf120", "终端": "\uf120", folder: "\uf07b", "目录": "\uf07b",
+	file: "\uf15b", files: "\uf15b", "文件": "\uf15b", branch: "\uf126", branches: "\uf126", "分支": "\uf126",
+	review: "\uf086", "审查": "\uf086", ideas: "\uf0eb", idea: "\uf0eb", "思路": "\uf0eb", "想法": "\uf0eb",
+	cause: "\uf0e7", causes: "\uf0e7", "原因": "\uf0e7", "根因": "\uf0e7",
+	fix: "\uf0ad", fixes: "\uf0ad", "修复": "\uf0ad", "修复方案": "\uf0ad",
+	risk: "\uf071", risks: "\uf071", "风险": "\uf071", limits: "\uf071", limit: "\uf071", "限制": "\uf071", "局限": "\uf071",
+	next: "\uf061", "下一步": "\uf061", "后续": "\uf061",
+	rollback: "\uf0e2", "回滚": "\uf0e2", undo: "\uf0e2", "撤销": "\uf0e2",
+	options: "\uf0ca", option: "\uf0ca", "选项": "\uf0ca",
+	result: "\uf11e", results: "\uf11e", summary: "\uf11e", "结果": "\uf11e", "结论": "\uf11e", "总结": "\uf11e",
+	why: "\uf059", "为什么": "\uf059", "原理": "\uf059", how: "\uf013", "做法": "\uf013",
+	cost: "\uf155", "成本": "\uf155", "费用": "\uf155", rule: "\uf0e3", rules: "\uf0e3", "规则": "\uf0e3",
+	example: "\uf121", examples: "\uf121", "示例": "\uf121", checked: "\uf00c", "已检查": "\uf00c", "验证": "\uf00c",
+	pills: "\uf02b", colors: "\uf1fc", icons: "\uf005", scoreboard: "\uf080",
+	verdict: "\uf0e3", "判定": "\uf0e3", effect: "\uf140", "影响": "\uf140", evidence: "\uf06e", "证据": "\uf06e",
+	plan: "\uf0ae", plans: "\uf0ae", steps: "\uf0ae", "步骤": "\uf0ae", "计划": "\uf0ae", "规划": "\uf0ae", "方案": "\uf0ae",
+	status: "\uf012", "状态": "\uf012", decision: "\uf126", decisions: "\uf126", "决策": "\uf126",
 };
 
 // A label may open with its own Private Use Area glyph, which wins over the table's icon.
@@ -140,10 +167,17 @@ function splitLabel(label: string): { icon: string | undefined; word: string; ke
 	const own = label.match(OWN_ICON);
 	const text = (own ? label.slice(own[0].length) : label).replace(/`/g, "").replace(/\s+/g, " ").trim();
 	const lower = text.toLowerCase();
-	const known = KNOWN.find((k) => lower === k || (lower.startsWith(k) && !/[\p{L}\p{N}]/u.test(lower[k.length])));
+	const known = KNOWN.find((k) => {
+		if (lower === k) return true;
+		if (!lower.startsWith(k)) return false;
+		const next = lower[k.length];
+		return /\p{Script=Han}$/u.test(k) ? !/\p{L}/u.test(next) : !/[\p{L}\p{N}]/u.test(next);
+	});
 	const canonical = known ? CANONICAL[known] : undefined;
 	const key = (canonical ?? known ?? lower).toLowerCase();
-	const word = canonical && known ? canonical + text.slice(known.length) : text;
+	const rest = known ? text.slice(known.length) : "";
+	const sep = canonical && /[A-Za-z0-9]$/.test(canonical) && /^[A-Za-z0-9]/.test(rest) ? " " : "";
+	const word = canonical && known ? canonical + sep + rest : text;
 	return { icon: own?.[1] ?? PILL_ICONS[key], word, key };
 }
 
@@ -222,24 +256,36 @@ export function decorate(markdown: string, palette: Palette): string {
 	return out.join("\n");
 }
 
+const CORE_ACTIONS = ["Check", "Do", "Next", "Unblock", "Left", "Run", "Guard", "Undo", "See"];
+
 /** Lead-in words that name the action a pill calls for. With a colon they take an icon anywhere in a line. */
 const ACTION_ICONS: Record<string, string> = {
-	check: "\uf046", do: "\uf0a4", next: "\uf061", unblock: "\uf09c", left: "\uf141", run: "\uf04b", guard: "\uf132", undo: "\uf0e2", see: "\uf08e",
+	check: "\uf046", "检查": "\uf046", "核对": "\uf046",
+	do: "\uf0a4", "执行": "\uf0a4", "操作": "\uf0a4",
+	next: "\uf061", "下一步": "\uf061",
+	unblock: "\uf09c", "解除阻塞": "\uf09c", "解锁": "\uf09c",
+	left: "\uf141", "剩余": "\uf141",
+	run: "\uf04b", "运行": "\uf04b",
+	guard: "\uf132", "防护": "\uf132", "兜底": "\uf132",
+	undo: "\uf0e2", "回滚": "\uf0e2", "撤销": "\uf0e2",
+	see: "\uf08e", "查看": "\uf08e", "参见": "\uf08e",
 };
-const ACTION_LABEL = new RegExp(`(\\*\\*)(${Object.keys(ACTION_ICONS).join("|")})((?:[:：]\\*\\*|\\*\\*[:：]))`, "gi");
+const ACTION_KEYS = Object.keys(ACTION_ICONS).sort((a, b) => b.length - a.length);
+const ACTION_LABEL = new RegExp(`(\\*\\*)(${ACTION_KEYS.join("|")})((?:[:：]\\*\\*|\\*\\*[:：]))`, "gi");
 
 /** Prefix a known label with its icon, unless it already opens with a glyph. */
 function withLabelIcon(label: string, hasTrailingColon = false): string {
 	if (OWN_ICON.test(label) || process.env.PI_EMPHASIS_PILL_ICONS === "0") return label;
-	const word = label.replace(/[:：\s]+$/, "").trim().toLowerCase();
-	const lead = word.match(/^([a-z]+)(?=[\s:：\-—/(\d]|$)/)?.[1];
-	const hasColon = hasTrailingColon || /[:：]\s*$/.test(label);
+	const bare = label.replace(/^\*\*(.+?)\*\*(\s|$)/, "$1$2");
+	const word = bare.replace(/[:：\s]+$/, "").trim().toLowerCase();
+	const lead = word.match(/^([a-z]+|[\p{Script=Han}]+)(?=[\s:：\-—/(\d]|$)/u)?.[1];
+	const hasColon = hasTrailingColon || /[:：]\s*$/.test(bare);
 	const icon = LABEL_ICONS[word] ?? (lead ? LABEL_ICONS[lead] : undefined) ?? (hasColon ? ACTION_ICONS[word] : undefined);
 	return icon ? `${icon} ${label}` : label;
 }
 
-// A line's leading bold label, after an optional blockquote, nested tree pipes, list marker, or tree connector.
-const LEAD_LABEL = /^(\s*(?:>\s*)*(?:[│\s])*(?:(?:[-*+]|\d+[.)])\s*)?(?:[├└]──\s*)?\*\*)([^*`\n]{1,32})(\*\*)([:：]?)/;
+// A line's leading bold label, after an optional blockquote, nested tree pipes, list/checkbox marker, or tree connector.
+const LEAD_LABEL = /^(\s*(?:>\s*)*(?:[│\s])*(?:(?:[-*+]|\d+[.)])\s*(?:\[[ xX]\]\s*)?)?(?:[├└]──\s*)?\*\*)([^*`\n]{1,32})(\*\*)([:：]?)/;
 
 function pill(label: string, palette: Palette): string {
 	const style = palette.pills![toneOf(label)];
@@ -345,14 +391,13 @@ function decorateLine(line: string, palette: Palette, open: string, close: strin
 }
 
 const pills = (words: string[]) => words.map((w) => `[[${w}]]`).join(", ");
-const titled = (words: string[]) => words.map((w) => w[0].toUpperCase() + w.slice(1)).join(", ");
 
 /** The reply-style rules given to the model, with every word list read from the tables that draw them. */
 export function replyGuidance(): string {
 	const v = VOCABULARY;
 	return `These rules shape replies written to the user in this terminal. It colors pills, adds icons, and cannot change text size.
 
-- **Label every reply.** Start the first substantive line with a bold label, even for a one-line update, and give each subject in a multi-part reply a short heading or a bullet with a bold lead label. Write the label as a plain word; the terminal adds its icon. Never type icon glyphs. Labels with an icon: ${titled(Object.keys(LABEL_ICONS))}. Prefer these; any other label shows without an icon.
+- **Label every reply.** Start the first substantive line with a bold label, even for a one-line update, and give each subject in a multi-part reply a short heading or a bullet with a bold lead label. Write the label as a plain word; the terminal adds its icon. Never type icon glyphs. Labels with an icon: ${CORE_LABELS.join(", ")}. Prefer these; any other label shows without an icon.
 - **Shape follows information.** Use \`├──\` and \`└──\` for what belongs to what, \`→\` for a sequence, \`✓\` or \`✗\` beside a checked item. Write tree rows as indented lines directly under their parent with no list dash, one line per row. A one-line answer can stay one line.
 - **Bold the anchor terms.** Treat the projects, components, choices, options, and statuses under discussion as the nodes of a graph, and bold them where they carry the point: a first mention in a section, a bullet's lead label such as **Cause:**, and the recommendation or decision the user must make. One to three bold spans per paragraph or bullet; bolding every noun erases the signal. Italicize sparingly, for contrast and meaning-changing words such as *not*, *only*, or *unverified*.
 - **Pills are required, not optional.** A pill is \`[[Word]]\` beside the subject it describes; the terminal colors it and adds its icon from the word. A pill names a state or an ask, never an adjective. Always write the pill word in exact English from the lists below, even when replying in another language, so the same state always reads the same:
@@ -360,11 +405,18 @@ export function replyGuidance(): string {
   - **Yellow, look here:** ${pills(v.warning.core)}. [[Needs you]] is an action only the user can take; [[Decision]] is a call only the user makes. Every ask and every unchecked claim carries one.
   - **Green, settled:** ${pills(v.success.core)}. Every completed task, delivered change, or settled result carries one (such as [[Done]], [[Fixed]], [[Passed]], or [[Live]]).
   - **Solid magenta, consequences:** ${pills(v.danger.core)}. Required beside any action that has one, before taking it.
-  - **Cyan, kind of work:** open every substantive reply with the kind of work you understood the request to be: ${pills(v.mode.core)}. Brainstorm is options and a recommendation, Investigate is evidence, Plan is a step-by-step design or proposal before changing code, Preview is a working preview or dry run, Implement is changing code or state, Review is critiquing code or a plan, Qualify is rigorous proof.
+  - **Cyan, kind of work:** open every substantive reply with the kind of work **this reply** performs (not the eventual goal): ${pills(v.mode.core)}:
+    - [[Brainstorm]]: options and a recommendation.
+    - [[Investigate]]: evidence, diagnosis, or root-cause analysis.
+    - [[Plan]]: any plan, design, architecture, roadmap, or step-by-step proposal before editing project code — use [[Plan]], *never* [[Implement]], even if you wrote a plan file, are in plan mode, or the plan is for a future implementation.
+    - [[Preview]]: a working preview, prototype, or dry run.
+    - [[Implement]]: only when you actually edited project code, configuration, or runtime state in this turn.
+    - [[Review]]: critiquing code, a PR, or a plan.
+    - [[Qualify]]: running tests, benchmarks, or rigorous verification.
   - **Blue, ownership:** ${pills(v.owner.core)} beside any program, file, service, or configuration you changed or propose to change outside the task's own files: created by this task, also used by others, or belonging to someone else.
   - **Soft blue, context:** ${pills(CONTEXT_WORDS)}, and any other short label.
-- **Pill placement.** Mark evidence claims with [[Observed]] (witnessed in the real system), [[Inferred]] (reasoned from other signals), or [[Unverified]] (not checked). A known word may carry short detail: [[Passed 12/12]], [[Failed: 3 tests]]. One pill per bullet or table cell, with three exceptions: an opening line pairing the work-kind pill with the overall outcome pill (such as \`**Result:** [[Implement]] [[Done]] ...\`), a sequence line joined by \`→\`, and a scoreboard, which is one line of counts such as [[Done 6]] [[Failed 1]] [[Needs you 1]] under the opening sentence of a long report. In a long reply, repeat every [[Needs you]] and [[Decision]] in a closing line. Never put pills in headings, and do not invent new status words.
-- **Every attention pill carries its action.** Follow the pill with the one fact the user needs to act on it, introduced by a bold lead-in word ending in a colon. These lead-ins get an icon: ${titled(Object.keys(ACTION_ICONS))}. Required for every red, yellow, and solid magenta pill and for [[Inferred]]; optional for green ones.
+- **Pill placement.** Mark evidence claims with [[Observed]] (witnessed in the real system), [[Inferred]] (reasoned from other signals), or [[Unverified]] (not checked). A known word may carry short detail: [[Passed 12/12]], [[Failed: 3 tests]]. One pill per bullet or table cell, with three exceptions: an opening line pairing the work-kind pill with the overall outcome pill (such as \`**Plan:** [[Plan]] [[Decision]] ...\` or \`**Result:** [[Implement]] [[Done]] ...\`), a sequence line joined by \`→\`, and a scoreboard, which is one line of counts such as [[Done 6]] [[Failed 1]] [[Needs you 1]] under the opening sentence of a long report. In a long reply, repeat every [[Needs you]] and [[Decision]] in a closing line. Never put pills in headings, and do not invent new status words.
+- **Every attention pill carries its action.** Follow the pill with the one fact the user needs to act on it, introduced by a bold lead-in word ending in a colon. These lead-ins get an icon: ${CORE_ACTIONS.join(", ")}. Required for every red, yellow, and solid magenta pill and for [[Inferred]]; optional for green ones.
   - [[Unverified]] means you *could not* check. If you can run the check yourself, run it and report the result instead. Otherwise give the fastest check and who can run it: "the new color on your screen. **Check:** reload and look at the first pill."
   - [[Needs you]]: the exact action and what it unblocks. "**Do:** sign in to the staging dashboard; then I can read the deploy log."
   - [[Decision]]: the options, your pick, and what you will do meanwhile. "Backfill, or make the column optional? I'd backfill. **Next:** I'll prepare it as a dry run."
