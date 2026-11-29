@@ -99,12 +99,12 @@ Write `[[Word]]` beside the thing it describes. The word decides the color and t
 | Yellow | Look here | Needs you, Decision, Unverified, Partial, Skipped, In progress, Pending, At risk, Needs review, Todo, Stale, Draft, Warning |
 | Green | Settled | Done, Passed, Observed, Fixed, Live, Recommended, Keep, Ready, Merged, Safe, Verified, Shipped, Approved, Healthy |
 | Solid magenta | Consequences | Costs money, Destructive, Irreversible |
-| Cyan | Kind of work | Brainstorm, Investigate, Plan, Preview, Implement, Review, Qualify |
+| Cyan | Kind of work | Brainstorm, Investigate, Plan, Preview, Implement, Review, Qualify, Result |
 | Solid blue | Ownership | Owned, Shared, Foreign |
 | Soft blue | Context | Inferred, New, Changed, Optional, and any other label |
 
 - **Detail.** A known word may be followed by detail: `[[Passed 12/12]]`, `[[Failed: 3 tests]]`, `[[In progress 40%]]`, `[[Done, 3 files]]`.
-- **Synonyms.** Completed, Complete, OK, Finished, Success and Succeeded display as Done; Resolved and Solved display as Fixed; Planning, Design, Roadmap, Proposal, Spec, Architecture, RFC, Action plan, Implementation plan and Implement plan display as Plan; Research, Diagnose, Debug and Audit display as Investigate; Fail, Failing and Error display as Failed; Pass displays as Passed; Waiting, Queued, Planned, Not started and TBD display as Pending; Running, Working and WIP display as In progress; Untested and Unchecked display as Unverified; Pending review and Awaiting review display as Needs review; Cancelled, Canceled, Aborted and N/A display as Skipped; Timeout displays as Timed out; Deprecated and Outdated display as Stale; Caution displays as Warning. Common Chinese status terms (such as 完成, 已完成, 成功, 失败, 进行中, 未验证, 计划, 方案, 设计, 审查) also normalize to their canonical English pills.
+- **Synonyms.** Completed, Complete, OK, Finished, Success and Succeeded display as Done; Resolved and Solved display as Fixed; Planning, Design, Roadmap, Proposal, Spec, Architecture, RFC, Action plan, Implementation plan and Implement plan display as Plan; Research, Diagnose, Debug and Audit display as Investigate; Outcome, Summary and Final display as Result; Fail, Failing and Error display as Failed; Pass displays as Passed; Waiting, Queued, Planned, Not started and TBD display as Pending; Running, Working and WIP display as In progress; Untested and Unchecked display as Unverified; Pending review and Awaiting review display as Needs review; Cancelled, Canceled, Aborted and N/A display as Skipped; Timeout displays as Timed out; Deprecated and Outdated display as Stale; Caution displays as Warning. Common Chinese status terms (such as 完成, 已完成, 成功, 失败, 进行中, 未验证, 计划, 方案, 设计, 审查, 结果, 结论, 总结) also normalize to their canonical English pills.
 - **Your own icon.** A label that starts with a Nerd Font glyph keeps that glyph.
 - **Length.** A label can be up to 48 characters. Longer ones are left as typed.
 

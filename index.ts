@@ -59,12 +59,14 @@ export const VOCABULARY: Record<Exclude<PillTone, "neutral">, { core: string[]; 
 	},
 	danger: { core: ["Costs money", "Destructive", "Irreversible"], also: [] },
 	mode: {
-		core: ["Brainstorm", "Investigate", "Plan", "Preview", "Implement", "Review", "Qualify"],
+		core: ["Brainstorm", "Investigate", "Plan", "Preview", "Implement", "Review", "Qualify", "Result"],
 		also: [
 			"planning", "design", "roadmap", "proposal", "spec", "architecture", "rfc",
 			"action plan", "implementation plan", "implement plan",
 			"research", "diagnose", "debug", "audit",
+			"outcome", "summary", "final",
 			"计划", "规划", "方案", "设计", "设计方案", "实施计划", "执行计划", "实现计划", "排查", "审查",
+			"结果", "结论", "总结",
 		],
 	},
 	owner: { core: ["Owned", "Shared", "Foreign"], also: [] },
@@ -91,7 +93,7 @@ const PILL_ICONS: Record<string, string> = {
 	"needs review": "\uf0e5", todo: "\uf096", stale: "\uf1da", draft: "\uf044",
 	inferred: "\uf12e", new: "\uf067", changed: "\uf040", optional: "\uf10c",
 	"costs money": "\uf155", destructive: "\uf1f8", irreversible: "\uf023",
-	brainstorm: "\uf0eb", investigate: "\uf002", plan: "\uf0ae", preview: "\uf108", implement: "\uf0ad", review: "\uf086", qualify: "\uf0c3",
+	brainstorm: "\uf0eb", investigate: "\uf002", plan: "\uf0ae", preview: "\uf108", implement: "\uf0ad", review: "\uf086", qualify: "\uf0c3", result: "\uf11e",
 	owned: "\uf015", shared: "\uf0c0", foreign: "\uf0ac",
 };
 
@@ -116,6 +118,7 @@ const SYNONYMS: Record<string, string> = {
 	"计划": "Plan", "规划": "Plan", "方案": "Plan", "设计": "Plan", "设计方案": "Plan", "实施计划": "Plan", "执行计划": "Plan", "实现计划": "Plan",
 	research: "Investigate", diagnose: "Investigate", debug: "Investigate", audit: "Investigate", "排查": "Investigate",
 	"审查": "Review",
+	outcome: "Result", summary: "Result", final: "Result", "结果": "Result", "结论": "Result", "总结": "Result",
 };
 
 const CORE_LABELS = [
@@ -410,12 +413,13 @@ export function replyGuidance(): string {
     - [[Investigate]]: evidence, diagnosis, or root-cause analysis.
     - [[Plan]]: any plan, design, architecture, roadmap, or step-by-step proposal before editing project code — use [[Plan]], *never* [[Implement]], even if you wrote a plan file, are in plan mode, or the plan is for a future implementation.
     - [[Preview]]: a working preview, prototype, or dry run.
-    - [[Implement]]: only when you actually edited project code, configuration, or runtime state in this turn.
+    - [[Implement]]: only for in-progress implementation updates or when reporting active code/config edits without a final task wrap-up.
     - [[Review]]: critiquing code, a PR, or a plan.
     - [[Qualify]]: running tests, benchmarks, or rigorous verification.
+    - [[Result]]: the final outcome or completed delivery at the end of a task — when concluding a task and reporting the final result, always use [[Result]] paired with the outcome pill (such as [[Result]] [[Done]], [[Result]] [[Fixed]], [[Result]] [[Passed]], or [[Result]] [[Failed]]), *never* [[Implement]].
   - **Blue, ownership:** ${pills(v.owner.core)} beside any program, file, service, or configuration you changed or propose to change outside the task's own files: created by this task, also used by others, or belonging to someone else.
   - **Soft blue, context:** ${pills(CONTEXT_WORDS)}, and any other short label.
-- **Pill placement.** Mark evidence claims with [[Observed]] (witnessed in the real system), [[Inferred]] (reasoned from other signals), or [[Unverified]] (not checked). A known word may carry short detail: [[Passed 12/12]], [[Failed: 3 tests]]. One pill per bullet or table cell, with three exceptions: an opening line pairing the work-kind pill with the overall outcome pill (such as \`**Plan:** [[Plan]] [[Decision]] ...\` or \`**Result:** [[Implement]] [[Done]] ...\`), a sequence line joined by \`→\`, and a scoreboard, which is one line of counts such as [[Done 6]] [[Failed 1]] [[Needs you 1]] under the opening sentence of a long report. In a long reply, repeat every [[Needs you]] and [[Decision]] in a closing line. Never put pills in headings, and do not invent new status words.
+- **Pill placement.** Mark evidence claims with [[Observed]] (witnessed in the real system), [[Inferred]] (reasoned from other signals), or [[Unverified]] (not checked). A known word may carry short detail: [[Passed 12/12]], [[Failed: 3 tests]]. One pill per bullet or table cell, with three exceptions: an opening line pairing the work-kind pill with the overall outcome pill (such as \`**Plan:** [[Plan]] [[Decision]] ...\` or \`**Status:** [[Result]] [[Done]] ...\`), a sequence line joined by \`→\`, and a scoreboard, which is one line of counts such as [[Done 6]] [[Failed 1]] [[Needs you 1]] under the opening sentence of a long report. In a long reply, repeat every [[Needs you]] and [[Decision]] in a closing line. Never put pills in headings, and do not invent new status words.
 - **Every attention pill carries its action.** Follow the pill with the one fact the user needs to act on it, introduced by a bold lead-in word ending in a colon. These lead-ins get an icon: ${CORE_ACTIONS.join(", ")}. Required for every red, yellow, and solid magenta pill and for [[Inferred]]; optional for green ones.
   - [[Unverified]] means you *could not* check. If you can run the check yourself, run it and report the result instead. Otherwise give the fastest check and who can run it: "the new color on your screen. **Check:** reload and look at the first pill."
   - [[Needs you]]: the exact action and what it unblocks. "**Do:** sign in to the staging dashboard; then I can read the deploy log."

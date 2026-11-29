@@ -14,7 +14,7 @@ describe("pill tone", () => {
 	test.each([
 		["Failed", "error"], ["Blocked", "error"], ["Needs you", "warning"], ["Decision", "warning"],
 		["Done", "success"], ["Observed", "success"], ["Costs money", "danger"], ["Irreversible", "danger"],
-		["Implement", "mode"], ["Plan", "mode"], ["Review", "mode"], ["Needs review", "warning"],
+		["Implement", "mode"], ["Plan", "mode"], ["Review", "mode"], ["Result", "mode"], ["Needs review", "warning"],
 		["Shared", "owner"], ["Inferred", "neutral"], ["Anything else", "neutral"],
 	])("%s is %s", (word, tone) => expect(toneOf(word)).toBe(tone as never));
 
@@ -53,6 +53,10 @@ describe("pills", () => {
 		expect(plain("[[Implement plan]]")).toBe("|\uf0ae Plan|");
 		expect(plain("[[Audit]]")).toBe("|\uf002 Investigate|");
 		expect(plain("[[Diagnose]]")).toBe("|\uf002 Investigate|");
+		expect(plain("[[Result]]")).toBe("|\uf11e Result|");
+		expect(plain("[[Outcome]]")).toBe("|\uf11e Result|");
+		expect(plain("[[Summary]]")).toBe("|\uf11e Result|");
+		expect(plain("[[Final]]")).toBe("|\uf11e Result|");
 		expect(plain("[[Needs review]]")).toBe("|\uf0e5 Needs review|");
 		expect(plain("[[Pending review]]")).toBe("|\uf0e5 Needs review|");
 		expect(plain("[[Awaiting review]]")).toBe("|\uf0e5 Needs review|");
@@ -83,6 +87,9 @@ describe("pills", () => {
 		expect(plain("[[执行计划]]")).toBe("|\uf0ae Plan|");
 		expect(plain("[[实现计划]]")).toBe("|\uf0ae Plan|");
 		expect(plain("[[审查]]")).toBe("|\uf086 Review|");
+		expect(plain("[[结果]]")).toBe("|\uf11e Result|");
+		expect(plain("[[结论]]")).toBe("|\uf11e Result|");
+		expect(plain("[[总结]]")).toBe("|\uf11e Result|");
 	});
 	test("canonical casing normalizes lowercase and uppercase words", () => {
 		expect(plain("[[done]]")).toBe("|\uf00c Done|");
@@ -246,14 +253,16 @@ describe("reply guidance", () => {
 			expect(plain(`x **${word}:** y`)).not.toBe(`x **<mdLink>${word}:</>** y`);
 		}
 	});
-	test("includes Plan, Review, green outcome rule, opening pair exception, and English pill rule", () => {
+	test("includes Plan, Review, Result, green outcome rule, opening pair exception, and English pill rule", () => {
 		expect(text).toContain("[[Plan]]");
 		expect(text).toContain("[[Review]]");
+		expect(text).toContain("[[Result]]");
 		expect(text).toContain("**this reply** performs");
 		expect(text).toContain("*never* [[Implement]]");
+		expect(text).toContain("[[Result]] [[Done]]");
 		expect(text).toContain("Every completed task, delivered change, or settled result carries one");
 		expect(text).toContain("**Plan:** [[Plan]] [[Decision]]");
-		expect(text).toContain("**Result:** [[Implement]] [[Done]]");
+		expect(text).toContain("**Status:** [[Result]] [[Done]]");
 		expect(text).toContain("Always write the pill word in exact English");
 		expect(text.match(/Labels with an icon: [^\n]+/)?.[0]).not.toContain("计划");
 	});
