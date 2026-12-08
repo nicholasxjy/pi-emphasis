@@ -4,7 +4,7 @@ Pi Emphasis changes how an assistant reply is drawn in Pi's terminal. It never c
 
 ## Glossary
 
-- **Pill**: `[[Word]]` in a reply, drawn as a rounded chip. Its color and icon come from its word.
+- **Pill**: `[[Word]]` in a reply, drawn as a rounded chip by default (or as a square chip / bold colored text + icon via `PI_EMPHASIS_STYLE`). Its color and icon come from its word.
 - **Word**: the known term a pill starts with, such as Done or Needs you. Matching ignores case and extra spaces.
 - **Detail**: text after the word inside the same pill, such as the "12/12" in "Passed 12/12".
 - **Tone**: the color group a word belongs to: error, warning, success, danger, mode, owner, or neutral for any unknown word.

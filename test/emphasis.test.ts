@@ -240,38 +240,43 @@ describe("what is left alone and bold boundaries", () => {
 	});
 });
 
-describe("palette", () => {
-	const withEnv = (vars: Record<string, string | undefined>, fn: () => void) => {
-		const prev: Record<string, string | undefined> = {};
-		for (const [k, v] of Object.entries(vars)) {
-			prev[k] = process.env[k];
+const withEnv = (vars: Record<string, string | undefined>, fn: () => void) => {
+	const prev: Record<string, string | undefined> = {};
+	for (const [k, v] of Object.entries(vars)) {
+		prev[k] = process.env[k];
+		if (v === undefined) delete process.env[k];
+		else process.env[k] = v;
+	}
+	try {
+		fn();
+	} finally {
+		for (const [k, v] of Object.entries(prev)) {
 			if (v === undefined) delete process.env[k];
 			else process.env[k] = v;
 		}
-		try {
-			fn();
-		} finally {
-			for (const [k, v] of Object.entries(prev)) {
-				if (v === undefined) delete process.env[k];
-				else process.env[k] = v;
-			}
-		}
-	};
+	}
+};
 
+const rgbLuminance = (c: readonly [number, number, number]) => {
+	const [r, g, b] = c.map((v) => {
+		const s = v / 255;
+		return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+const rgbContrast = (a: readonly [number, number, number], b: readonly [number, number, number]) => {
+	const [l1, l2] = [rgbLuminance(a), rgbLuminance(b)].sort((x, y) => y - x);
+	return (l1 + 0.05) / (l2 + 0.05);
+};
+
+describe("palette", () => {
 	const parsePair = (pillStyle: { label: string; cap: string }) => {
 		const bg = pillStyle.label.match(/\x1b\[48;2;(\d+);(\d+);(\d+)m/);
 		const fg = pillStyle.label.match(/\x1b\[38;2;(\d+);(\d+);(\d+)m/);
 		if (!bg || !fg) return undefined;
 		const rgb = (m: RegExpMatchArray) => [Number(m[1]), Number(m[2]), Number(m[3])] as const;
-		const lum = (c: readonly [number, number, number]) => {
-			const [r, g, b] = c.map((v) => {
-				const s = v / 255;
-				return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-			});
-			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-		};
-		const [l1, l2] = [lum(rgb(fg)), lum(rgb(bg))].sort((a, b) => b - a);
-		return { bg: rgb(bg), fg: rgb(fg), ratio: (l1 + 0.05) / (l2 + 0.05) };
+		return { bg: rgb(bg), fg: rgb(fg), ratio: rgbContrast(rgb(fg), rgb(bg)) };
 	};
 
 	test("dark truecolor theme keeps harmonious native soft pills and uses RGB solid pills", () => {
@@ -363,6 +368,170 @@ describe("palette", () => {
 			expect(sysPalette.pills?.owner).toEqual({ label: "\x1b[44m\x1b[97m", cap: "\x1b[34m" });
 			expect(sysPalette.pills?.error).not.toEqual(sysPalette.pills?.danger);
 			expect(sysPalette.pills?.mode).not.toEqual(sysPalette.pills?.neutral);
+		});
+	});
+});
+
+describe("PI_EMPHASIS_STYLE", () => {
+	const sysTheme = {
+		fg: (color: string, text: string) => `<${color}>${text}</>`,
+		getFgAnsi: (color: string) => ({ success: "\x1b[32m", error: "\x1b[31m", warning: "\x1b[33m", accent: "\x1b[36m", text: "" }[color] ?? ""),
+		getBgAnsi: () => "\x1b[49m",
+	} as unknown as ThemeLike;
+
+	const sysTruecolorTheme = {
+		fg: (c: string, t: string) => `<${c}>${t}</>`,
+		getFgAnsi: () => "",
+		getBgAnsi: () => "\x1b[49m",
+	} as unknown as ThemeLike;
+
+	const BG_OR_REV_SGR = /\x1b\[(?:48;|(?:4|10)[0-7]m|49m|7m|27m)/;
+
+	test("resolves pillStyle precedence and preserves PI_EMPHASIS_ROUND_CAPS=0 backward compatibility", () => {
+		withEnv({ PI_EMPHASIS_STYLE: undefined, PI_EMPHASIS_ROUND_CAPS: undefined }, () => {
+			const p = createPalette(theme);
+			expect(p.pillStyle).toBe("pill");
+			expect(p.roundCaps).toBe(true);
+		});
+		withEnv({ PI_EMPHASIS_STYLE: undefined, PI_EMPHASIS_ROUND_CAPS: "0" }, () => {
+			const p = createPalette(theme);
+			expect(p.pillStyle).toBe("chip");
+			expect(p.roundCaps).toBe(false);
+			const rendered = decorate("[[Done]]", p);
+			expect(rendered).not.toMatch(/[\ue0b4\ue0b6]/);
+			expect(rendered).toContain("\u00a0\uf00c\u00a0Done\u00a0");
+		});
+		withEnv({ PI_EMPHASIS_STYLE: "chip", PI_EMPHASIS_ROUND_CAPS: undefined }, () => {
+			const p = createPalette(theme);
+			expect(p.pillStyle).toBe("chip");
+			expect(p.roundCaps).toBe(false);
+		});
+		withEnv({ PI_EMPHASIS_STYLE: "pill", PI_EMPHASIS_ROUND_CAPS: "0" }, () => {
+			const p = createPalette(theme);
+			expect(p.pillStyle).toBe("pill");
+			expect(p.roundCaps).toBe(true);
+			expect(decorate("[[Done]]", p)).toContain("\ue0b6");
+		});
+		withEnv({ PI_EMPHASIS_STYLE: " TEXT ", PI_EMPHASIS_ROUND_CAPS: "0" }, () => {
+			const p = createPalette(theme);
+			expect(p.pillStyle).toBe("text");
+			expect(p.roundCaps).toBe(false);
+		});
+		withEnv({ PI_EMPHASIS_STYLE: "bogus", PI_EMPHASIS_ROUND_CAPS: "0" }, () => {
+			const p = createPalette(theme);
+			expect(p.pillStyle).toBe("chip");
+		});
+	});
+
+	test("text mode renders bold colored text + icon with no background, reverse video, caps, or padding", () => {
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: "dark", PI_EMPHASIS_STYLE: "text", PI_EMPHASIS_PILL_ICONS: undefined }, () => {
+			const p = createPalette(sysTruecolorTheme);
+			const done = decorate("[[Done]]", p);
+			expect(done).toBe("\x1b[38;2;74;222;128m\x1b[1m\uf00c\u00a0Done\x1b[22m\x1b[39m");
+			expect(done).not.toMatch(BG_OR_REV_SGR);
+			expect(done).not.toMatch(/[\ue0b4\ue0b6]/);
+
+			const custom = decorate("[[Custom]]", p);
+			expect(custom).toBe("\x1b[38;2;148;163;184m\x1b[1mCustom\x1b[22m\x1b[39m");
+			expect(custom).not.toMatch(BG_OR_REV_SGR);
+
+			const scoreboard = decorate("[[Done 3]] [[Failed 1]]", p);
+			expect(scoreboard).toContain("\uf00c\u00a0Done\u00a03\x1b[22m\x1b[39m \x1b[38;2;248;113;113m\x1b[1m\uf00d\u00a0Failed\u00a01");
+		});
+
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: "dark", PI_EMPHASIS_STYLE: "text", PI_EMPHASIS_PILL_ICONS: "0" }, () => {
+			const p = createPalette(sysTruecolorTheme);
+			expect(decorate("[[Done]]", p)).toBe("\x1b[38;2;74;222;128m\x1b[1mDone\x1b[22m\x1b[39m");
+		});
+	});
+
+	test("text mode truecolor palettes satisfy >= 4.5 WCAG contrast on dark and light canvases and stay distinct", () => {
+		const parseFg = (style: { label: string; cap: string }) => {
+			const m = style.label.match(/^\x1b\[38;2;(\d+);(\d+);(\d+)m$/);
+			expect(m).not.toBeNull();
+			expect(style.cap).toBe("");
+			expect(style.label).not.toMatch(BG_OR_REV_SGR);
+			return [Number(m![1]), Number(m![2]), Number(m![3])] as const;
+		};
+
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: "dark", PI_EMPHASIS_STYLE: "text" }, () => {
+			const p = createPalette(sysTruecolorTheme);
+			const entries = Object.values(p.pills!);
+			const labels = entries.map((s) => s.label);
+			expect(new Set(labels).size).toBe(7);
+			for (const s of entries) {
+				const rgb = parseFg(s);
+				expect(rgb).not.toEqual([255, 255, 255]);
+				expect(rgbContrast(rgb, [21, 23, 28])).toBeGreaterThanOrEqual(5.3);
+			}
+		});
+
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: "light", PI_EMPHASIS_STYLE: "text" }, () => {
+			const p = createPalette(sysTruecolorTheme);
+			const entries = Object.values(p.pills!);
+			const labels = entries.map((s) => s.label);
+			expect(new Set(labels).size).toBe(7);
+			for (const s of entries) {
+				const rgb = parseFg(s);
+				expect(rgb).not.toEqual([255, 255, 255]);
+				expect(rgbContrast(rgb, [255, 255, 255])).toBeGreaterThanOrEqual(5.3);
+			}
+		});
+	});
+
+	test("text mode respects legible theme fg, upgrades low-contrast warning fg, and keeps neutral distinct from body text", () => {
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: undefined, PI_EMPHASIS_STYLE: "text" }, () => {
+			const lightTheme = {
+				fg: (c: string, t: string) => `<${c}>${t}</>`,
+				getFgAnsi: (c: string) => ({
+					text: "\x1b[38;2;31;35;40m",
+					success: "\x1b[38;2;22;101;52m",
+					error: "\x1b[38;2;185;28;28m",
+					warning: "\x1b[38;2;202;138;4m", // CR ~3.29 on white -> upgraded
+				}[c] ?? ""),
+				getBgAnsi: () => "",
+			} as unknown as ThemeLike;
+			const p = createPalette(lightTheme);
+			expect(p.pills?.success).toEqual({ label: "\x1b[38;2;22;101;52m", cap: "" });
+			expect(p.pills?.error).toEqual({ label: "\x1b[38;2;185;28;28m", cap: "" });
+			expect(p.pills?.warning).toEqual({ label: "\x1b[38;2;146;79;8m", cap: "" });
+			expect(p.pills?.neutral).toEqual({ label: "\x1b[38;2;71;85;105m", cap: "" });
+			expect(p.pills?.neutral.label).not.toBe("\x1b[38;2;31;35;40m");
+		});
+	});
+
+	test("text mode 16-color fallback uses clean foreground ANSI codes with distinct tones", () => {
+		withEnv({ COLORTERM: undefined, PI_EMPHASIS_THEME: undefined, PI_EMPHASIS_STYLE: "text" }, () => {
+			const p = createPalette(sysTheme);
+			expect(p.pills?.success).toEqual({ label: "\x1b[32m", cap: "" });
+			expect(p.pills?.error).toEqual({ label: "\x1b[31m", cap: "" });
+			expect(p.pills?.warning).toEqual({ label: "\x1b[33m", cap: "" });
+			expect(p.pills?.neutral).toEqual({ label: "\x1b[90m", cap: "" });
+			expect(p.pills?.danger).toEqual({ label: "\x1b[35m", cap: "" });
+			expect(p.pills?.mode).toEqual({ label: "\x1b[36m", cap: "" });
+			expect(p.pills?.owner).toEqual({ label: "\x1b[34m", cap: "" });
+			for (const s of Object.values(p.pills!)) {
+				expect(s.cap).toBe("");
+				expect(s.label).not.toMatch(BG_OR_REV_SGR);
+			}
+		});
+	});
+
+	test("text mode nests cleanly inside bold spans and headings and keeps replyGuidance unchanged", () => {
+		withEnv({ COLORTERM: "truecolor", PI_EMPHASIS_THEME: "dark", PI_EMPHASIS_STYLE: "text" }, () => {
+			const p = createPalette(sysTruecolorTheme);
+			const boldLine = decorate("**before [[Done]] after**", p);
+			expect(boldLine).toBe("**<mdLink>before \x1b[38;2;74;222;128m\x1b[1m\uf00c\u00a0Done\x1b[22m\x1b[39m\x1b[1m<mdLink> after</>**");
+			expect(boldLine).not.toMatch(BG_OR_REV_SGR);
+
+			const heading = decorate("## Migration [[Done]]", p);
+			expect(heading).toBe("## Migration \x1b[38;2;74;222;128m\x1b[1m\uf00c\u00a0Done\x1b[22m\x1b[39m");
+			expect(heading).not.toMatch(BG_OR_REV_SGR);
+
+			const textGuidance = replyGuidance();
+			withEnv({ PI_EMPHASIS_STYLE: undefined }, () => {
+				expect(textGuidance).toBe(replyGuidance());
+			});
 		});
 	});
 });

@@ -124,7 +124,8 @@ Environment variables. Set them in the shell before starting Pi, or in your shel
 
 - `PI_EMPHASIS_COLOR`: theme color for bold text (default `mdLink`).
 - `PI_EMPHASIS_THEME`: force `dark` or `light` pill palette (auto-detected from Pi's theme by default).
-- `PI_EMPHASIS_ROUND_CAPS=0`: square chips, for fonts without Nerd Font symbols.
+- `PI_EMPHASIS_STYLE`: status display style — `pill` (default rounded pills), `chip` (square chips), or `text` (colored bold text and icon with no pill background).
+- `PI_EMPHASIS_ROUND_CAPS=0`: shorthand for `PI_EMPHASIS_STYLE=chip` (square chips for fonts without Nerd Font symbols).
 - `PI_EMPHASIS_PILL_ICONS=0`: no icons in pills or on labels.
 - `PI_EMPHASIS_GUIDANCE=0`: do not add the reply-style rules to the prompt.
 

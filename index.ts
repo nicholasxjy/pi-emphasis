@@ -11,6 +11,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 type Colorize = (text: string) => string;
 export type PillTone = "success" | "error" | "warning" | "danger" | "mode" | "owner" | "neutral";
+export type PillStyle = "pill" | "chip" | "text";
 
 export interface Palette {
 	/** Wraps bold text in a color. */
@@ -24,6 +25,8 @@ export interface Palette {
 	tree?: Colorize;
 	/** Rounded Nerd Font end caps; false draws square chips with a space on each side. */
 	roundCaps?: boolean;
+	/** How status labels are drawn: rounded pill, square chip, or bold colored text + icon. */
+	pillStyle?: PillStyle;
 }
 
 /** Minimal slice of Pi's Theme used to build a palette. */
@@ -214,6 +217,29 @@ const LIGHT_PILLS: Record<PillTone, { bg: RGB; fg: RGB }> = {
 	owner: { bg: [29, 78, 216], fg: [255, 255, 255] },
 };
 
+const DARK_CANVAS: RGB = [21, 23, 28];
+const LIGHT_CANVAS: RGB = [255, 255, 255];
+
+const DARK_TEXT_PILLS: Record<PillTone, RGB> = {
+	success: [74, 222, 128],
+	error: [248, 113, 113],
+	warning: [251, 191, 36],
+	neutral: [148, 163, 184],
+	danger: [232, 121, 249],
+	mode: [34, 211, 238],
+	owner: [148, 144, 252],
+};
+
+const LIGHT_TEXT_PILLS: Record<PillTone, RGB> = {
+	success: [21, 115, 56],
+	error: [185, 28, 28],
+	warning: [146, 79, 8],
+	neutral: [71, 85, 105],
+	danger: [162, 28, 175],
+	mode: [14, 116, 144],
+	owner: [67, 56, 202],
+};
+
 function parseAnsiRgb(ansi: string): RGB | undefined {
 	const truecolor = ansi.match(/\x1b\[(?:38|48);2;(\d+);(\d+);(\d+)m/);
 	if (truecolor) return [Number(truecolor[1]), Number(truecolor[2]), Number(truecolor[3])];
@@ -251,6 +277,16 @@ function rgbPill(bg: RGB, fg: RGB): { label: string; cap: string } {
 	};
 }
 
+function rgbText(fg: RGB): { label: string; cap: string } {
+	return { label: `\x1b[38;2;${fg[0]};${fg[1]};${fg[2]}m`, cap: "" };
+}
+
+function resolvePillStyle(): PillStyle {
+	const raw = process.env.PI_EMPHASIS_STYLE?.trim().toLowerCase();
+	if (raw === "pill" || raw === "chip" || raw === "text") return raw;
+	return process.env.PI_EMPHASIS_ROUND_CAPS === "0" ? "chip" : "pill";
+}
+
 function detectLightMode(theme: ThemeLike): boolean {
 	const forced = process.env.PI_EMPHASIS_THEME?.toLowerCase();
 	if (forced === "light") return true;
@@ -277,11 +313,15 @@ function bgToFg(bg: string): string {
 }
 
 const solid = (fgCode: number) => ({ label: `\x1b[${fgCode + 10}m\x1b[97m`, cap: `\x1b[${fgCode}m` });
+const ansiText = (fgCode: number) => ({ label: `\x1b[${fgCode}m`, cap: "" });
 
 export function createPalette(theme: ThemeLike, boldColor = "mdLink"): Palette {
 	const fg = (name: string) => (text: string) => theme.fg(name as never, text);
 	const isLight = detectLightMode(theme);
+	const pillStyle = resolvePillStyle();
 	const presets = isLight ? LIGHT_PILLS : DARK_PILLS;
+	const textPresets = isLight ? LIGHT_TEXT_PILLS : DARK_TEXT_PILLS;
+	const canvasRgb = isLight ? LIGHT_CANVAS : DARK_CANVAS;
 	const useTruecolor =
 		/truecolor|24bit/i.test(process.env.COLORTERM ?? "") ||
 		[
@@ -331,23 +371,56 @@ export function createPalette(theme: ThemeLike, boldColor = "mdLink"): Palette {
 		return { label: bgAnsi + fgAnsi, cap: bgToFg(bgAnsi) };
 	};
 
+	const textTone = (pillTone: "success" | "error" | "warning" | "neutral", labelFg: string, fallbackAnsi: number) => {
+		// Neutral status labels stay distinct from ordinary body text.
+		if (pillTone === "neutral") {
+			return useTruecolor ? rgbText(textPresets.neutral) : ansiText(fallbackAnsi);
+		}
+		const fgAnsi = theme.getFgAnsi(labelFg as never);
+		if (fgAnsi && !/^\x1b\[39m$/.test(fgAnsi)) {
+			const fgRgb = parseAnsiRgb(fgAnsi);
+			if (fgRgb) {
+				if (contrastRatio(fgRgb, canvasRgb) >= 4.5) {
+					return { label: fgAnsi, cap: "" };
+				}
+				return useTruecolor ? rgbText(textPresets[pillTone]) : ansiText(fallbackAnsi);
+			}
+			return { label: fgAnsi, cap: "" };
+		}
+		return useTruecolor ? rgbText(textPresets[pillTone]) : ansiText(fallbackAnsi);
+	};
+
+	const pills: Record<PillTone, { label: string; cap: string }> =
+		pillStyle === "text"
+			? {
+					success: textTone("success", "success", 32),
+					error: textTone("error", "error", 31),
+					warning: textTone("warning", "warning", 33),
+					neutral: textTone("neutral", "text", 90),
+					danger: useTruecolor ? rgbText(textPresets.danger) : ansiText(35),
+					mode: useTruecolor ? rgbText(textPresets.mode) : ansiText(36),
+					owner: useTruecolor ? rgbText(textPresets.owner) : ansiText(34),
+				}
+			: {
+					success: tone("success", "success", "toolSuccessBg"),
+					error: tone("error", "error", "toolErrorBg"),
+					warning: tone("warning", "warning", "searchMatchBg"),
+					neutral: tone("neutral", "text", "selectedBg"),
+					// Solid chips in curated Truecolor magenta/cyan/blue, falling back to ANSI 16-color on legacy terminals.
+					danger: useTruecolor ? rgbPill(presets.danger.bg, presets.danger.fg) : solid(35),
+					mode: useTruecolor ? rgbPill(presets.mode.bg, presets.mode.fg) : solid(36),
+					owner: useTruecolor ? rgbPill(presets.owner.bg, presets.owner.fg) : solid(34),
+				};
+
 	return {
 		bold: fg(boldColor),
 		passed: fg("success"),
 		failed: fg("error"),
-		pills: {
-			success: tone("success", "success", "toolSuccessBg"),
-			error: tone("error", "error", "toolErrorBg"),
-			warning: tone("warning", "warning", "searchMatchBg"),
-			neutral: tone("neutral", "text", "selectedBg"),
-			// Solid chips in curated Truecolor magenta/cyan/blue, falling back to ANSI 16-color on legacy terminals.
-			danger: useTruecolor ? rgbPill(presets.danger.bg, presets.danger.fg) : solid(35),
-			mode: useTruecolor ? rgbPill(presets.mode.bg, presets.mode.fg) : solid(36),
-			owner: useTruecolor ? rgbPill(presets.owner.bg, presets.owner.fg) : solid(34),
-		},
+		pills,
 		arrow: fg("accent"),
 		tree: fg("dim"),
-		roundCaps: process.env.PI_EMPHASIS_ROUND_CAPS !== "0",
+		roundCaps: pillStyle === "pill",
+		pillStyle,
 	};
 }
 
@@ -443,8 +516,12 @@ function pill(label: string, palette: Palette): string {
 	// No-break spaces keep a two-word pill on one line when Pi wraps the paragraph.
 	const { icon, word } = splitLabel(label);
 	const text = (icon && word && process.env.PI_EMPHASIS_PILL_ICONS !== "0" ? `${icon} ${word}` : word || label.trim()).replace(/ /g, "\u00a0");
-	const [left, right] = palette.roundCaps ? ["\ue0b6", "\ue0b4"] : ["", ""];
-	const pad = palette.roundCaps ? "" : "\u00a0";
+	const mode = palette.pillStyle ?? (palette.roundCaps ? "pill" : "chip");
+	if (mode === "text") {
+		return `${style.label}\x1b[1m${text}\x1b[22m\x1b[39m`;
+	}
+	const [left, right] = mode === "pill" ? ["\ue0b6", "\ue0b4"] : ["", ""];
+	const pad = mode === "pill" ? "" : "\u00a0";
 	const capL = left ? `${style.cap}${left}\x1b[39m` : "";
 	const capR = right ? `${style.cap}${right}\x1b[39m` : "";
 	return `${capL}${style.label}\x1b[1m${pad}${text}${pad}\x1b[22;27m\x1b[39m\x1b[49m${capR}`;
